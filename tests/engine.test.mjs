@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 
 const O = await import('../src/offer.ts');
 const S = await import('../src/stock.ts');
@@ -326,8 +327,8 @@ const pngSize = (f) => {
   return [b.readUInt32BE(16), b.readUInt32BE(20), b[25]];
 };
 
-test('design: every brief screen rendered at 393x852 points (2x), light and dark; three icon options, none picked', () => {
-  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [`${n}-A-yearly-7-days-free`, `${n}-B-yearly-no-trial`])];
+test('design: every brief screen rendered at 393x852 points (2x), light and dark (12, 17 and 18 in store state A, with B kept beside them); three icon options, Shelf picked', () => {
+  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [n, `${n}-B-yearly-no-trial`])];
   for (const n of need)
     for (const s of ['light', 'dark']) {
       const f = `${ROOT}docs/design/after/${n}-${s}.png`;
@@ -336,14 +337,34 @@ test('design: every brief screen rendered at 393x852 points (2x), light and dark
     }
   assert.ok(existsSync(`${ROOT}docs/design/icon-options.png`));
   const icon = read('store/icon.js');
-  assert.match(icon, /const CHOSEN = null;/, 'Brian picks the icon');
+  assert.match(icon, /const CHOSEN = 'shelf';/, "Brian's pick, Dec 9");
   for (const c of ['shelf', 'crate', 'tag']) assert.match(icon, new RegExp(`\\b${c}: \\(\\) =>`));
-  assert.match(read('docs/design/NOTES.md'), /None is picked: Brian picks\./);
+  assert.match(read('docs/design/NOTES.md'), /Brian picked 1\. Shelf/);
+  assert.ok(!readdirSync(`${ROOT}docs/design/after`).some((f) => f.includes('-A-yearly')), 'A is the main file, not a second copy');
 });
 
-test('icon: the shipped stand-in is 1024 square RGB with no alpha; the site logo keeps clear corners', () => {
+/** The first pixel of a PNG: on the first row every filter predicts from zeros, so the bytes after the filter byte are the pixel. */
+function firstPixel(f) {
+  const b = readFileSync(f);
+  const idat = [];
+  for (let i = 8; i < b.length; ) {
+    const len = b.readUInt32BE(i);
+    if (b.toString('latin1', i + 4, i + 8) === 'IDAT') idat.push(b.subarray(i + 8, i + 8 + len));
+    i += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  return [...raw.subarray(1, b[25] === 6 ? 5 : 4)];
+}
+
+test('icon: Shelf ships, 1024 square RGB with no alpha and square corners (iOS rounds them); the site logo keeps clear corners', () => {
   assert.deepEqual(pngSize(`${ROOT}assets/icon.png`), [1024, 1024, 2]);
+  assert.deepEqual(firstPixel(`${ROOT}assets/icon.png`), [0xc2, 0x41, 0x0c], 'the corner is the orange tile, not a rounded corner');
+  assert.deepEqual(firstPixel(`${ROOT}docs/apple-touch-icon.png`), [0xc2, 0x41, 0x0c]);
   assert.equal(pngSize(`${ROOT}docs/icon-512.png`)[2], 6);
+  assert.equal(firstPixel(`${ROOT}docs/icon-512.png`)[3], 0, 'the website logo has clear rounded corners');
+  const app = JSON.parse(read('app.json')).expo;
+  assert.equal(app.icon, './assets/icon.png');
+  assert.equal(app.android.adaptiveIcon.backgroundColor, '#C2410C');
 });
 
 test('theme: one accent, used on the main button, the scan key, the scan line and plus and minus only', () => {

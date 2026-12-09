@@ -1,15 +1,15 @@
 // Icon concepts for Inventory, drawn as SVG and rendered with Playwright
 // (Chromium). `node store/icon.js options` writes docs/design/icon-options.png:
 // each concept large, and at 60 px on a light and a dark wallpaper.
-// `node store/icon.js` writes the shipped icon files from CHOSEN. Brian picks;
-// until then CHOSEN is null and a plain stand-in tile ships (ink with one
-// orange shelf line), so a build still has an icon.
+// `node store/icon.js` writes the shipped icon files from CHOSEN, which is
+// 'shelf' (Brian's pick, Dec 9, 2026); change it only when Brian picks again.
+// With CHOSEN null a plain stand-in tile would ship (ink with one orange shelf line).
 // No letters, no digits, no brand marks.
 const path = require('path');
 const { chromium } = require('playwright');
 
-/** 'shelf', 'crate' or 'tag' once Brian picks; null writes the stand-in tile. */
-const CHOSEN = null;
+/** Brian's pick (Dec 9, 2026): 1. Shelf. 'shelf', 'crate' or 'tag'; null writes the stand-in tile. */
+const CHOSEN = 'shelf';
 
 const ROOT = path.join(__dirname, '..');
 const ORANGE = '#C2410C';

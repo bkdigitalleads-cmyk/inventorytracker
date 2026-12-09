@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F4F4F1",
+    "backgroundColor": "#C2410C",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.bwk.inventorytracker",
@@ -20,7 +20,7 @@
     "android": {
       "package": "com.bwk.inventorytracker",
       "adaptiveIcon": {
-        "backgroundColor": "#F4F4F1",
+        "backgroundColor": "#C2410C",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -60,7 +60,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
           "resizeMode": "contain",
-          "backgroundColor": "#F4F4F1",
+          "backgroundColor": "#C2410C",
           "dark": {
             "image": "./assets/splash-icon-dark.png",
             "backgroundColor": "#0C0D0E"
