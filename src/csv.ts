@@ -1,52 +1,65 @@
 /**
- * The CSV export: every reading and note in one file, in time order, for
- * a spreadsheet. Pure, checked by `npm test`. UTF-8, comma separated,
- * fields quoted when they hold a comma, a quote or a line break (RFC 4180),
- * lines ending CRLF.
+ * The spreadsheets: the stock list, the low stock list and a count, as
+ * CSV. Pure, checked by `npm test`.
+ *
+ * Comma separated, CRLF line ends, UTF-8 with a byte order mark so
+ * spreadsheet apps read accents right. A cell is quoted when it holds a
+ * comma, a quote, a line break or spaces at its ends; quotes are doubled.
+ * A text cell that starts with = + - @ is prefixed with ' so a
+ * spreadsheet shows it instead of running it as a formula. Numbers are
+ * plain, with a dot: 12.5, 4.50.
  */
-import type { Reading } from './readings.ts';
-import type { Note } from './notes.ts';
-import { DECIMALS, fromHpa, roundTo, type PressureUnit } from './units.ts';
+import { moneyPlain } from './money.ts';
+import { isLow, roundQty, shortBy, type Item } from './stock.ts';
+import type { LineDiff } from './count.ts';
 
-export function csvField(v: string | number | null | undefined): string {
-  const s = v == null ? '' : String(v);
-  // A leading = + - @ would be read as a formula by a spreadsheet; a quote mark keeps it text.
-  const safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+export const BOM = '﻿';
+
+export function cell(v: string | number | null | undefined): string {
+  if (v == null) return '';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(roundQty(v)) : '';
+  let s = String(v);
+  // A plain number written as text ("-0.18") stays a number.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** "2026-11-27 09:05", local time. */
-export function localStamp(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+export function toCsv(rows: (string | number | null | undefined)[][]): string {
+  return BOM + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
-function num(hpa: number | null, unit: PressureUnit): string {
-  if (hpa == null || !Number.isFinite(hpa)) return '';
-  const d = DECIMALS[unit] + 1;
-  return roundTo(fromHpa(hpa, unit), d).toFixed(d);
+const money = (c: number | null) => moneyPlain(c);
+const value = (i: Pick<Item, 'qty' | 'cost'>) => (i.cost == null ? '' : moneyPlain(Math.round(Math.max(0, i.qty) * i.cost)));
+
+export const STOCK_HEADER = ['Name', 'Quantity', 'Unit', 'Barcode or SKU', 'Location', 'Category', 'Cost', 'Price', 'Reorder level', 'Value at cost', 'Low', 'Notes'];
+
+export function stockCsv(items: Item[]): string {
+  return toCsv([
+    STOCK_HEADER,
+    ...items.map((i) => [i.name, i.qty, i.unit, i.code ?? '', i.location, i.category, money(i.cost), money(i.price), i.reorderAt, value(i), isLow(i) ? 'yes' : '', i.notes]),
+  ]);
 }
 
-const SOURCE: Record<string, string> = { open: 'App open', background: 'Background' };
+export const LOW_HEADER = ['Name', 'Quantity', 'Unit', 'Reorder level', 'Order at least', 'Barcode or SKU', 'Location', 'Cost'];
 
-/**
- * Columns: Time (local), Kind (Reading or Note), Pressure (hPa), the
- * person's unit when it is not hPa, How (App open or Background, for a
- * reading), Label (for a note). One more decimal than the screen shows.
- */
-export function readingsCsv(readings: Reading[], notes: Note[], unit: PressureUnit): string {
-  const extra = unit !== 'hPa' && unit !== 'mbar';
-  const head = ['Time', 'Kind', 'Pressure (hPa)', ...(extra ? [`Pressure (${unit})`] : []), 'How', 'Label'];
-  type Row = { t: number; order: number; cells: (string | number)[] };
-  const rows: Row[] = [];
-  for (const r of readings) rows.push({ t: r.t, order: 0, cells: [localStamp(r.t), 'Reading', num(r.hpa, 'hPa'), ...(extra ? [num(r.hpa, unit)] : []), SOURCE[r.source] ?? r.source, ''] });
-  for (const n of notes) rows.push({ t: n.t, order: 1, cells: [localStamp(n.t), 'Note', num(n.hpa, 'hPa'), ...(extra ? [num(n.hpa, unit)] : []), '', n.label] });
-  rows.sort((a, b) => a.t - b.t || a.order - b.order);
-  return [head, ...rows.map((r) => r.cells)].map((line) => line.map(csvField).join(',')).join('\r\n') + '\r\n';
+export function lowCsv(items: Item[]): string {
+  return toCsv([LOW_HEADER, ...items.filter(isLow).map((i) => [i.name, i.qty, i.unit, i.reorderAt, shortBy(i), i.code ?? '', i.location, money(i.cost)])]);
 }
 
-/** "Barometer readings 2026-11-27.csv" */
-export function csvFileName(day: string): string {
-  return `Barometer readings ${day}.csv`;
+export const COUNT_HEADER = ['Name', 'Barcode or SKU', 'Location', 'Unit', 'Expected', 'Counted', 'Difference', 'Difference at cost'];
+
+export function countCsv(d: LineDiff[]): string {
+  return toCsv([
+    COUNT_HEADER,
+    ...d.map((x) => [
+      x.line.name,
+      x.line.code ?? '',
+      x.line.location,
+      x.line.unit,
+      x.onHand,
+      x.line.counted,
+      x.diff,
+      x.diff == null || x.line.cost == null ? '' : moneyPlain(Math.round(x.diff * x.line.cost)),
+    ]),
+  ]);
 }

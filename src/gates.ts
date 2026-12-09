@@ -1,79 +1,62 @@
 /**
  * What is free and what is Pro, as pure functions checked by `npm test`.
  *
- * Free forever: the live barometer, the altimeter, every unit, sea level
- * pressure from the phone's own elevation (location), and the last 24
- * hours of history (the 3 hour and 24 hour charts). One note, to try it.
+ * Free forever: up to 25 items, stock in and out with history, the low
+ * stock list, scanning (find, add, move), search and sort, the first
+ * count, and the first PDF export.
  *
- * Pro: the 7 and 30 day charts, the pressure change alert, notes on the
- * chart (any number), CSV and PDF export, sea level calibration by a typed
- * elevation, and the dial styles.
+ * Pro: unlimited items, every count after the first, every PDF after the
+ * first, all CSV export, the value totals, and the Face ID lock.
  *
- * Nobody loses anything: every reading is stored on both plans and older
- * ones show again with Pro; notes made with Pro stay in the list.
+ * Nobody loses anything: items past 25 made with Pro stay, open, editable
+ * and movable when Pro ends; only adding a new one asks. Counts already
+ * kept stay readable. An open count can always be finished.
  */
-import type { RangeId } from './chart.ts';
-import { DAY } from './readings.ts';
 
 /** Why the in-app paywall opened. */
-export type PaywallReason = 'range' | 'alert' | 'note' | 'export' | 'calibrate' | 'dial' | 'pro';
+export type PaywallReason = 'items' | 'count' | 'pdf' | 'csv' | 'value' | 'lock' | 'pro';
 
-export const FREE_RANGES: RangeId[] = ['3h', '24h'];
-/** Notes on the free plan (the second opens the paywall). */
-export const FREE_NOTES = 1;
-/** How far back the free plan shows history. */
-export const FREE_HISTORY_MS = DAY;
+export const FREE_ITEMS = 25;
+/** Applied counts on the free plan (the next one asks). */
+export const FREE_COUNTS = 1;
+/** PDF exports on the free plan. */
+export const FREE_PDFS = 1;
 
-export function rangeAllowed(isPro: boolean, r: RangeId): boolean {
-  return isPro || FREE_RANGES.includes(r);
+/** Adding item number itemCount + 1. */
+export function canAddItem(isPro: boolean, itemCount: number): boolean {
+  return isPro || itemCount < FREE_ITEMS;
 }
 
-/** The earliest moment History shows (readings, notes in the list, export). */
-export function historyStart(isPro: boolean, now: number): number {
-  return isPro ? -Infinity : now - FREE_HISTORY_MS;
+/** Starting a new count. An open (unfinished) count is resumed, never asked about. */
+export function canStartCount(isPro: boolean, appliedCounts: number): boolean {
+  return isPro || appliedCounts < FREE_COUNTS;
 }
 
-/** Adding a note: free for the first, then Pro. */
-export function canAddNote(isPro: boolean, noteCount: number): boolean {
-  return isPro || noteCount < FREE_NOTES;
+export function canExportPdf(isPro: boolean, pdfsMade: number): boolean {
+  return isPro || pdfsMade < FREE_PDFS;
 }
 
-export function canAlert(isPro: boolean): boolean {
+export function canExportCsv(isPro: boolean): boolean {
   return isPro;
 }
 
-export function canExport(isPro: boolean): boolean {
+/** The value at cost, on the list and on the sheets. */
+export function canSeeValue(isPro: boolean): boolean {
   return isPro;
 }
 
-export function canTypeElevation(isPro: boolean): boolean {
+export function canLock(isPro: boolean): boolean {
   return isPro;
 }
 
-export type DialStyle = 'classic' | 'marine' | 'plain';
-export const DIAL_STYLES: { id: DialStyle; label: string; line: string }[] = [
-  { id: 'classic', label: 'Classic', line: 'Light face, fine scale' },
-  { id: 'marine', label: 'Marine', line: 'Dark face, bold scale, for a boat or a wall' },
-  { id: 'plain', label: 'Plain', line: 'The ring and the needle only' },
-];
-export const FREE_DIAL: DialStyle = 'classic';
-
-export function dialAllowed(isPro: boolean, d: DialStyle): boolean {
-  return isPro || d === FREE_DIAL;
+/** Whether the lock actually runs: on, and Pro. Pro ending turns it off without losing the setting. */
+export function lockActive(isPro: boolean, lockOn: boolean): boolean {
+  return isPro && lockOn;
 }
 
-/** The dial shown: a Pro style falls back to Classic when Pro ends, and comes back with it. */
-export function shownDial(isPro: boolean, chosen: DialStyle): DialStyle {
-  return dialAllowed(isPro, chosen) ? chosen : FREE_DIAL;
-}
-
-/** Whether the alert actually runs: on, and Pro. Turning Pro off pauses it without losing the setting. */
-export function alertActive(isPro: boolean, enabled: boolean): boolean {
-  return isPro && enabled;
-}
-
-/** A typed elevation counts only with Pro; without it, the location fix (if any) is used. */
-export function elevationInUse<T extends { source: string }>(isPro: boolean, typed: T | null, located: T | null): T | null {
-  if (typed && canTypeElevation(isPro)) return typed;
-  return located;
+/** "18 of 25 free items" for the free plan's list footer; null with Pro. */
+export function itemsLeftLine(isPro: boolean, itemCount: number): string | null {
+  if (isPro) return null;
+  if (itemCount >= FREE_ITEMS) return `${itemCount} items. The free plan holds ${FREE_ITEMS}; Pro adds as many as you need.`;
+  return `${itemCount} of ${FREE_ITEMS} free items`;
 }

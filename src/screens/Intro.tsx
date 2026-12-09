@@ -7,34 +7,29 @@ import { getTrialEligibleIds, trialLabel } from '../trial';
 import { requestReminderPermission } from '../reminder';
 import { trialLength } from '../offer';
 import { useData } from '../data';
-import { chartData } from '../chart';
-import { HOUR } from '../readings';
-import { ALERT_TITLE } from '../alerts';
-import { formatPressure } from '../units';
-import { sampleDay } from '../sample';
-import Chart from '../ui/Chart';
-import Dial from '../ui/Dial';
-import Glyph from '../ui/Glyph';
-import { Action, Plate, Row, Tap } from '../ui/Kit';
+import { sampleItems } from '../sample';
+import { formatQty, isLow, lowItems } from '../stock';
+import { pageKit, sheetPages } from '../pageAssets';
+import type { Page as SheetPage } from '../pdf/layout';
+import Icon from '../ui/Icon';
+import PageView from '../ui/PageView';
+import { Bin, Go, LowTag, Plain } from '../ui/Shelf';
 
 /**
  * First launch, in this order (App.tsx runs it):
- *   1-3. three short screens: your phone already measures air pressure;
- *        see when it rises or falls; get a heads-up on a big change
- *   4.   notifications, with the plain reason
- *   a.   TrialSteps "Try it free"             } only when RevenueCat says this
- *   b.   TrialSteps the reminder screen       } Apple ID can get the free trial
- *   then the onboarding paywall (close button after 3 seconds).
- * The first screen starts the sensor, so iOS asks for Motion & Fitness
- * access with the dial in view. Location is not asked here; only on the
- * Altimeter tab.
+ *   1-3. three short screens: know what you have; count the shelves in
+ *        minutes; hand over a clean stock sheet
+ *   a.   TrialSteps "Try it free"           } only when RevenueCat says this
+ *   b.   TrialSteps the reminder screen     } Apple ID can get a free trial
+ *   then the onboarding upgrade screen (close button after 3 seconds).
+ * Nothing is asked for here: the camera is asked for on the first tap on
+ * Scan, and notifications only on the reminder screen.
  */
-const PAGES: { title: string; line: string; show: 'dial' | 'chart' | 'alert' }[] = [
-  { title: 'Your phone already measures air pressure.', line: 'Barometer reads the sensor inside this iPhone. No internet and no account.', show: 'dial' },
-  { title: 'See when it rises or falls.', line: 'Every reading is kept on this iPhone, so the chart shows the last day, week and month.', show: 'chart' },
-  { title: 'Get a heads-up on a big change.', line: 'An alert when the pressure rises or falls by the amount you choose within three hours.', show: 'alert' },
+const PAGES: { title: string; line: string; show: 'list' | 'count' | 'sheet' }[] = [
+  { title: 'Know what you have.', line: 'Every item, how many are on the shelf and where, with the ones running low at the top. No account, nothing to set up.', show: 'list' },
+  { title: 'Count the shelves in minutes.', line: 'Walk the shelves, type or scan what is there, see the differences, and fix every number in one step.', show: 'count' },
+  { title: 'Hand over a clean stock sheet.', line: 'A PDF or a spreadsheet with your business name at the top, ready to send or print.', show: 'sheet' },
 ];
-const DOTS = PAGES.length + 1;
 
 interface TrialOffer {
   length: string;
@@ -43,14 +38,19 @@ interface TrialOffer {
 
 let offerPromise: Promise<TrialOffer | null> | null = null;
 
+/** The trial of the plan preselected on the upgrade screen (Yearly), or of Weekly when only Weekly has one. */
 async function loadTrialOffer(): Promise<TrialOffer | null> {
   const off = await getOffering();
-  const pkg = off?.weekly;
-  if (!pkg) return null;
-  if (!trialLabel(pkg, await getTrialEligibleIds([pkg]))) return null;
-  const length = trialLength(pkg.product.introPrice);
-  if (!length) return null;
-  return { length, then: `${pkg.product.priceString} a week` };
+  const pkgs = [off?.annual, off?.weekly].filter((p): p is NonNullable<typeof p> => !!p);
+  if (pkgs.length === 0) return null;
+  const eligible = await getTrialEligibleIds(pkgs);
+  for (const pkg of pkgs) {
+    if (!trialLabel(pkg, eligible)) continue;
+    const length = trialLength(pkg.product.introPrice);
+    if (!length) continue;
+    return { length, then: `${pkg.product.priceString} a ${pkg.packageType === 'ANNUAL' ? 'year' : 'week'}` };
+  }
+  return null;
 }
 
 /** Starts the eligibility check early; it is ready long before the trial screen. */
@@ -61,100 +61,104 @@ function trialOffer(): Promise<TrialOffer | null> {
 
 export default function Intro({ onDone }: { onDone: () => void }) {
   const theme = useTheme();
-  const data = useData();
   const [step, setStep] = useState(0);
   useEffect(() => {
     trialOffer();
-    data.startSensor();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { width } = useWindowDimensions();
   const next = () => (step < PAGES.length - 1 ? setStep(step + 1) : onDone());
   const p = PAGES[step];
   const w = width - space.l * 2;
-  const visual = p.show === 'dial' ? <DialShow theme={theme} size={Math.min(w, 290)} /> : p.show === 'chart' ? <ChartShow theme={theme} width={w} /> : <AlertShow theme={theme} />;
-  return <Page key={step} theme={theme} title={p.title} line={p.line} visual={visual} dots={{ count: DOTS, active: step }} button="Continue" onPress={next} />;
+  const visual = p.show === 'list' ? <ListShow theme={theme} /> : p.show === 'count' ? <CountShow theme={theme} /> : <SheetShow width={Math.min(w, 300)} />;
+  return <Page key={step} theme={theme} title={p.title} line={p.line} visual={visual} dots={{ count: PAGES.length, active: step }} button="Continue" onPress={next} />;
 }
 
-/** The live dial, as on the gauge. */
-function DialShow({ theme, size }: { theme: Theme; size: number }) {
-  const data = useData();
-  const unit = data.prefs.pressureUnit;
-  const hpa = data.live?.hpa ?? null;
-  return (
-    <View style={{ alignItems: 'center', gap: space.s }}>
-      <Dial theme={theme} size={size} style="classic" unit={unit} hpa={hpa} caption="Sensor" />
-      <Text style={[type.figure, { color: theme.ink, fontSize: 30, lineHeight: 36 }]}>{hpa != null ? `${formatPressure(hpa, unit, data.locale.tag)} ${unit}` : ' '}</Text>
-    </View>
-  );
-}
-
-/** A made-up day on the chart, with a stretch the app was closed. */
-function ChartShow({ theme, width }: { theme: Theme; width: number }) {
-  const data = useData();
-  const d = useMemo(() => {
-    const end = Date.now();
-    return chartData(sampleDay(end), end - 24 * HOUR, end);
+/** A few of the sample items, as on the stock list. */
+function ListShow({ theme }: { theme: Theme }) {
+  const loc = useData().locale.tag;
+  const rows = useMemo(() => {
+    const { items } = sampleItems(Date.now(), () => Math.random().toString(36).slice(2));
+    const low = lowItems(items).slice(0, 2);
+    const rest = items.filter((i) => !isLow(i)).slice(0, 2);
+    return [...low, ...rest];
   }, []);
   return (
-    <Plate theme={theme} style={{ paddingVertical: space.m, alignSelf: 'stretch' }}>
-      <Chart theme={theme} data={d} range="24h" unit={data.prefs.pressureUnit} notes={[]} width={width - 2} height={220} locale={data.locale.tag} label="A sample chart of the last 24 hours, with a gap while the app was closed" />
-    </Plate>
+    <Bin theme={theme} style={{ alignSelf: 'stretch' }}>
+      {rows.map((i, n) => (
+        <View key={i.id} style={[styles.showRow, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]} accessible accessibilityLabel={`${i.name}, ${formatQty(i.qty, loc)} ${i.unit}${isLow(i) ? ', low' : ''}`}>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.strong, { color: theme.ink }]} numberOfLines={1}>
+              {i.name}
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+              {isLow(i) ? <LowTag theme={theme} small /> : null}
+              <Text style={[type.small, { color: theme.inkSoft }]}>{i.location}</Text>
+            </View>
+          </View>
+          <Text style={[type.figure, { color: theme.ink }]}>{formatQty(i.qty, loc)}</Text>
+        </View>
+      ))}
+    </Bin>
   );
 }
 
-/** What an alert looks like. */
-function AlertShow({ theme }: { theme: Theme }) {
-  return (
-    <View style={{ alignSelf: 'stretch', gap: space.m }} accessible accessibilityLabel="An example alert: Pressure fell 4 hPa in the last 3 hours.">
-      <View style={[styles.banner, { backgroundColor: theme.face, borderColor: theme.edge }]}>
-        <View style={[styles.appMark, { backgroundColor: theme.bezel }]}>
-          <Glyph name="gauge" size={20} color="#FFFFFF" weight={2.2} />
-        </View>
+/** Two count lines: one that matches, one that is short. */
+function CountShow({ theme }: { theme: Theme }) {
+  const line = (name: string, onHand: number, counted: number) => {
+    const d = counted - onHand;
+    return (
+      <View key={name} style={[styles.countRow, { backgroundColor: theme.card, borderColor: d !== 0 ? theme.ink : theme.edge, borderWidth: d !== 0 ? 2 : 1 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={[type.strong, { color: theme.ink, fontSize: 15 }]}>{ALERT_TITLE}</Text>
-          <Text style={[type.small, { color: theme.ink }]}>Pressure fell 4 hPa in the last 3 hours.</Text>
+          <Text style={[type.strong, { color: theme.ink }]}>{name}</Text>
+          <Text style={[type.small, { color: theme.inkSoft }]}>On hand {onHand}</Text>
         </View>
+        <View style={[styles.field, { borderColor: theme.edge, backgroundColor: theme.bg }]}>
+          <Text style={[type.figure, { color: theme.ink }]}>{counted}</Text>
+        </View>
+        {d === 0 ? (
+          <View style={[styles.badge, { borderColor: theme.edge }]}>
+            <Icon name="check" size={18} color={theme.ink} weight={2.6} />
+          </View>
+        ) : (
+          <View style={[styles.badge, { backgroundColor: theme.solid, borderColor: theme.solid }]}>
+            <Text style={[type.strong, { color: theme.onSolid, fontSize: 17 }]}>{`−${-d}`}</Text>
+          </View>
+        )}
       </View>
-      <View style={[styles.banner, { backgroundColor: theme.face, borderColor: theme.edge, opacity: 0.6, transform: [{ scale: 0.95 }] }]}>
-        <View style={[styles.appMark, { backgroundColor: theme.bezel }]}>
-          <Glyph name="gauge" size={20} color="#FFFFFF" weight={2.2} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[type.strong, { color: theme.ink, fontSize: 15 }]}>{ALERT_TITLE}</Text>
-          <Text style={[type.small, { color: theme.ink }]}>Pressure rose 3 hPa in the last 3 hours.</Text>
-        </View>
+    );
+  };
+  return (
+    <View style={{ alignSelf: 'stretch', gap: space.s }} accessible accessibilityLabel="A count: Lids, 280 on hand, 280 counted. Receipt rolls, 12 on hand, 10 counted, 2 short.">
+      {line('Lids 12 oz', 280, 280)}
+      {line('Receipt rolls', 12, 10)}
+      <View style={[styles.applyMock, { backgroundColor: theme.accent }]}>
+        <Icon name="check" size={22} color={theme.onAccent} weight={2.6} />
+        <Text style={[type.button, { color: theme.onAccent }]}>Apply count</Text>
       </View>
     </View>
   );
 }
 
-/** Notifications, with the plain reason. Asked once; either answer goes on. */
-export function NotifyStep({ onDone }: { onDone: () => void }) {
-  const theme = useTheme();
-  const [waiting, setWaiting] = useState(false);
-  return (
-    <Page
-      theme={theme}
-      title="Allow notifications for change alerts."
-      line="Barometer sends one only when the pressure rises or falls by the amount you set, and once before a free trial ends. Nothing else."
-      dots={{ count: DOTS, active: PAGES.length }}
-      button="Allow notifications"
-      waiting={waiting}
-      visual={
-        <View style={[styles.bell, { backgroundColor: theme.face, borderColor: theme.edge }]}>
-          <Glyph name="bell" size={56} color={theme.ink} weight={1.8} />
-        </View>
-      }
-      onPress={async () => {
-        setWaiting(true);
-        await requestReminderPermission();
-        setWaiting(false);
-        onDone();
-      }}
-      secondary={{ label: 'Not now', onPress: onDone }}
-    />
-  );
+/** The real stock sheet, from the sample items. */
+function SheetShow({ width }: { width: number }) {
+  const data = useData();
+  const [page, setPage] = useState<SheetPage | null>(null);
+  useEffect(() => {
+    let live = true;
+    const { items } = sampleItems(Date.now(), () => Math.random().toString(36).slice(2));
+    pageKit()
+      .then((kit) => {
+        const pages = sheetPages(kit, { kind: 'stock', business: 'Your business', items: [...items].sort((a, b) => a.name.localeCompare(b.name)), showValue: true, currency: data.currency, locale: data.locale.tag, paper: data.paper, now: Date.now() });
+        if (live) setPage(pages[0]);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!page) return <View style={{ width, height: width * 1.3, backgroundColor: '#FFFFFF' }} />;
+  return <PageView page={page} width={width} label="A sample stock sheet with a business name at the top" />;
 }
 
 /** The trial and reminder screens. Calls onDone right away when no trial is on offer. */
@@ -195,11 +199,11 @@ export function TrialSteps({ onDone }: { onDone: () => void }) {
         onPress={() => setStep('remind')}
         noPayment
         visual={
-          <Plate theme={theme} style={{ alignSelf: 'stretch' }}>
-            <Row theme={theme} first glyph="check" label="Today" sub="The week and month charts, change alerts, notes on the chart and export." />
-            <Row theme={theme} glyph="calendar" label="The day before it ends" sub="One reminder, so nothing surprises you." />
-            <Row theme={theme} glyph="star" label={`After ${offer.length}`} sub={`${offer.then[0].toUpperCase()}${offer.then.slice(1)}. Cancel before then and pay nothing.`} />
-          </Plate>
+          <Bin theme={theme} style={{ alignSelf: 'stretch' }}>
+            <TrialRow theme={theme} first icon="check" label="Today" sub="Unlimited items, every count, PDF and CSV, value totals and Face ID lock." />
+            <TrialRow theme={theme} icon="pin" label="The day before it ends" sub="One reminder, so nothing surprises you." />
+            <TrialRow theme={theme} icon="star" label={`After ${offer.length}`} sub={`${offer.then[0].toUpperCase()}${offer.then.slice(1)}. Cancel before then and pay nothing.`} />
+          </Bin>
         }
       />
     );
@@ -208,8 +212,8 @@ export function TrialSteps({ onDone }: { onDone: () => void }) {
   return (
     <Page
       theme={theme}
-      title="We’ll remind you the day before it ends."
-      line="One reminder. Change alerts are the only other notifications."
+      title="You get a reminder the day before it ends."
+      line="Allow notifications for this one reminder. Inventory sends nothing else."
       button="Continue"
       waiting={waiting}
       onPress={async () => {
@@ -222,7 +226,19 @@ export function TrialSteps({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** One idea per screen: the product, one large line, one line under it, the dots and the button. */
+function TrialRow({ theme, first = false, icon, label, sub }: { theme: Theme; first?: boolean; icon: 'check' | 'pin' | 'star'; label: string; sub: string }) {
+  return (
+    <View style={[styles.trialRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]}>
+      <Icon name={icon} size={24} color={theme.ink} weight={2.2} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.strong, { color: theme.ink }]}>{label}</Text>
+        <Text style={[type.small, { color: theme.inkSoft }]}>{sub}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** One idea per screen: what it looks like, one large line, one line under it, the dots and the button. */
 function Page({
   theme,
   title,
@@ -264,18 +280,14 @@ function Page({
         </View>
       )}
       <View style={styles.footer}>
-        {waiting ? <ActivityIndicator color={theme.inkSoft} style={styles.waiting} /> : <Action theme={theme} label={button} onPress={onPress} />}
+        <Go theme={theme} label={button} onPress={onPress} work={waiting ? 'busy' : 'idle'} />
         {noPayment && (
           <View style={styles.noPaymentRow}>
-            <Glyph name="check" size={18} color={theme.ink} weight={2.4} />
+            <Icon name="check" size={18} color={theme.ink} weight={2.6} />
             <Text style={[type.strong, { color: theme.ink }]}>No payment now</Text>
           </View>
         )}
-        {secondary ? (
-          <Tap onPress={secondary.onPress} accessibilityRole="button" style={styles.skip}>
-            <Text style={[type.body, { color: theme.inkSoft, textAlign: 'center' }]}>{secondary.label}</Text>
-          </Tap>
-        ) : null}
+        {secondary ? <Plain theme={theme} label={secondary.label} onPress={secondary.onPress} /> : null}
       </View>
     </View>
   );
@@ -288,13 +300,14 @@ const styles = StyleSheet.create({
   wordsUnder: { paddingHorizontal: space.xl, paddingTop: space.l, paddingBottom: space.l },
   line: { marginTop: space.m },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: space.s, marginBottom: space.l },
-  dot: { width: space.s, height: space.s, borderRadius: radius.pill },
+  dot: { width: space.s, height: space.s, borderRadius: space.xs },
   dotOn: { width: space.xl },
   footer: { paddingHorizontal: space.l, gap: space.s, paddingTop: space.s },
-  waiting: { height: 56 },
-  skip: { minHeight: 44, justifyContent: 'center' },
   noPaymentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.plate + 4, borderWidth: 1, padding: space.m },
-  appMark: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  bell: { width: 128, height: 128, borderRadius: 64, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  showRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 64, paddingHorizontal: space.l, paddingVertical: space.s },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.card, padding: space.m },
+  field: { width: 84, height: 52, borderWidth: 1.5, borderRadius: radius.small, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 48, minHeight: 32, borderRadius: radius.small, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s },
+  trialRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 64, paddingHorizontal: space.l, paddingVertical: space.m },
+  applyMock: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, minHeight: 60, borderRadius: radius.key, marginTop: space.s },
 });

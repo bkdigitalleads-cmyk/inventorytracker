@@ -1,25 +1,21 @@
 /**
- * The one-page PDF chart, for a doctor or a trip log: the range, a
- * summary, the chart with its gaps left empty, the notes as numbered
- * marks, a table of the notes with the pressure and trend at each, and a
- * plain footer. Laid out once as drawing operations in points, top-left
- * origin. Pure: the PDF writer (pdf.ts, pdf-lib) and the on-screen
- * preview (ui/PageView.tsx, react-native-svg) draw these same operations
- * with the same font files, so the preview is the PDF. Checked by
- * `npm test`.
+ * The PDF stock sheets: the stock list, the low stock list and a count.
+ * A plain table a manager, an owner or an accountant can read on paper:
+ * the person's own business name at the top, the title and the date, a
+ * one-line summary, the rows, and page numbers. Nothing of ours is on it:
+ * no app name, no logo, no link.
  *
- * The page carries only the phone's readings and the person's own note
- * labels. It draws no conclusion from them.
+ * Laid out once as drawing operations in points, top-left origin, page by
+ * page. Pure: the PDF writer (pdf.ts, pdf-lib) and the on-screen preview
+ * (ui/PageView.tsx, react-native-svg) draw these same operations with the
+ * same font files, so the preview is the PDF. Checked by `npm test`.
  */
-import type { Reading } from '../readings.ts';
-import { DIRECTION_WORD, directionOf } from '../readings.ts';
-import type { Note } from '../notes.ts';
-import type { RangeId } from '../chart.ts';
-import { chartData, hatchLines, pressureScale, RANGES, summary, thin, timeTicks, GAP_TEXT } from '../chart.ts';
-import { formatChange, formatPressure, fromHpa, type PressureUnit } from '../units.ts';
-import { formatDate, formatShortDate, formatTime, tickLabel } from '../format.ts';
+import { formatDate } from '../format.ts';
+import { formatMoney } from '../money.ts';
+import { formatQty, isLow, shortBy, totals, type Item } from '../stock.ts';
+import { summarize, type LineDiff } from '../count.ts';
 
-export type FontKey = 'regular' | 'medium' | 'bold';
+export type FontKey = 'regular' | 'bold';
 
 export interface Measure {
   /** Width of the text in points at this size, as the PDF will set it. */
@@ -31,8 +27,7 @@ export interface Measure {
 export type Op =
   | { k: 'text'; x: number; y: number; text: string; font: FontKey; size: number; color: string }
   | { k: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; lw?: number }
-  | { k: 'line'; x1: number; y1: number; x2: number; y2: number; color: string; lw: number; dash?: number[] }
-  | { k: 'dot'; x: number; y: number; r: number; fill: string };
+  | { k: 'line'; x1: number; y1: number; x2: number; y2: number; color: string; lw: number; dash?: number[] };
 
 export interface Page {
   width: number;
@@ -52,152 +47,202 @@ export function paperForRegion(region: string | null): Paper {
   return region != null && ['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'PR'].includes(region.toUpperCase()) ? 'letter' : 'a4';
 }
 
-export const PAGE_INK = '#101418';
-export const PAGE_SOFT = '#4A5258';
-export const PAGE_FAINT = '#858D93';
-export const PAGE_RULE = '#D9DDD8';
-/** The empty stretches with no readings: a dim fill crossed by hatch lines. */
-export const PAGE_GAP = '#F1F3EF';
-export const PAGE_HATCH = '#C9CEC8';
-/** The line: the app's teal, dark enough to print and copy. */
-export const PAGE_LINE = '#0B5E57';
+export const PAGE_INK = '#111213';
+export const PAGE_SOFT = '#4B4F54';
+export const PAGE_FAINT = '#7A7F85';
+export const PAGE_RULE = '#D5D7DA';
+export const PAGE_BAND = '#F2F3F4';
 
-export interface PageInput {
-  readings: Reading[];
-  notes: Note[];
-  range: RangeId;
-  from: number;
-  to: number;
-  unit: PressureUnit;
-  paper: Paper;
+export type SheetKind = 'stock' | 'low' | 'count';
+
+export interface SheetInput {
+  kind: SheetKind;
+  /** The person's business name; nothing is printed when empty. */
+  business: string;
+  /** The stock list or the low stock list (already sorted). */
+  items?: Item[];
+  /** A count's lines with their differences. */
+  count?: { title: string; at: number; diffs: LineDiff[] };
+  /** Value at cost columns and totals (Pro). */
+  showValue: boolean;
+  currency: string;
   locale: string;
+  paper: Paper;
+  now: number;
+}
+
+interface Col {
+  head: string;
+  w: number;
+  align: 'left' | 'right';
+}
+
+interface Row {
+  cells: string[];
+  /** The second line under the first cell (code, location). */
+  sub: string;
+  /** Printed bold (a low item, a count difference). */
+  mark: boolean;
 }
 
 const M = 44;
+const ROW_H = 30;
+const HEAD_H = 22;
+const SIZE = 10;
+const SUB = 8;
 
-function fit(m: Measure, text: string, font: FontKey, size: number, max: number): string {
+export const ELLIPSIS = '…';
+
+export function fit(m: Measure, text: string, font: FontKey, size: number, max: number): string {
   let t = m.clean(text, font);
   if (m.width(t, font, size) <= max) return t;
-  while (t.length > 1 && m.width(`${t}...`, font, size) > max) t = t.slice(0, -1);
-  return `${t.trimEnd()}...`;
+  while (t.length > 1 && m.width(t + ELLIPSIS, font, size) > max) t = t.slice(0, -1);
+  return t.trimEnd() + ELLIPSIS;
 }
 
-export function layoutPage(m: Measure, input: PageInput): Page {
+const signed = (n: number, locale: string) => (n > 0 ? `+${formatQty(n, locale)}` : n < 0 ? `−${formatQty(-n, locale)}` : '0');
+
+/** The title, summary, columns and rows for a sheet. Exported for the tests and the CSV check. */
+export function sheetTable(input: SheetInput): { title: string; summary: string; cols: Col[]; rows: Row[] } {
+  const { locale, currency, showValue } = input;
+  const money = (c: number) => formatMoney(c, currency, locale);
+  const subOf = (code: string | null, loc: string) => [code, loc].filter(Boolean).join('   ');
+  if (input.kind === 'count' && input.count) {
+    const s = summarize(input.count.diffs);
+    const cols: Col[] = [
+      { head: 'Item', w: 0, align: 'left' },
+      { head: 'Unit', w: 46, align: 'left' },
+      { head: 'Expected', w: 58, align: 'right' },
+      { head: 'Counted', w: 58, align: 'right' },
+      { head: 'Difference', w: 64, align: 'right' },
+    ];
+    if (showValue) cols.push({ head: 'At cost', w: 70, align: 'right' });
+    const rows = input.count.diffs.map((d) => {
+      const cells = [d.line.name, d.line.unit, d.onHand == null ? '' : formatQty(d.onHand, locale), d.line.counted == null ? '' : formatQty(d.line.counted, locale), d.diff == null ? '' : signed(d.diff, locale)];
+      if (showValue) cells.push(d.diff == null || d.line.cost == null || d.diff === 0 ? '' : money(Math.round(d.diff * d.line.cost)));
+      return { cells, sub: subOf(d.line.code, d.line.location), mark: d.diff != null && d.diff !== 0 };
+    });
+    const diffs = s.differences === 1 ? '1 difference' : `${s.differences} differences`;
+    const value = showValue && s.differences > 0 ? `, ${s.valueCents >= 0 ? '+' : '−'}${money(Math.abs(s.valueCents))} at cost` : '';
+    return { title: input.count.title, summary: `Counted ${formatDate(input.count.at, locale)}. ${s.counted} items checked, ${diffs}${value}.`, cols, rows };
+  }
+  const items = input.items ?? [];
+  if (input.kind === 'low') {
+    const cols: Col[] = [
+      { head: 'Item', w: 0, align: 'left' },
+      { head: 'Unit', w: 46, align: 'left' },
+      { head: 'On hand', w: 58, align: 'right' },
+      { head: 'Reorder at', w: 62, align: 'right' },
+      { head: 'Order at least', w: 78, align: 'right' },
+    ];
+    const low = items.filter(isLow);
+    const rows = low.map((i) => ({
+      cells: [i.name, i.unit, formatQty(i.qty, locale), formatQty(i.reorderAt ?? 0, locale), formatQty(shortBy(i) ?? 0, locale)],
+      sub: subOf(i.code, i.location),
+      mark: i.qty <= 0,
+    }));
+    const n = low.length;
+    return { title: 'Low stock', summary: n === 0 ? 'Nothing is at or under its reorder level.' : n === 1 ? '1 item is at or under its reorder level.' : `${n} items are at or under their reorder level.`, cols, rows };
+  }
+  const t = totals(items);
+  const cols: Col[] = [
+    { head: 'Item', w: 0, align: 'left' },
+    { head: 'Unit', w: 46, align: 'left' },
+    { head: 'On hand', w: 58, align: 'right' },
+    { head: 'Reorder at', w: 62, align: 'right' },
+  ];
+  if (showValue) cols.push({ head: 'Cost', w: 60, align: 'right' }, { head: 'Value', w: 70, align: 'right' });
+  const rows = items.map((i) => {
+    const cells = [i.name, i.unit, formatQty(i.qty, locale), i.reorderAt == null ? '' : formatQty(i.reorderAt, locale)];
+    if (showValue) cells.push(i.cost == null ? '' : money(i.cost), i.cost == null ? '' : money(Math.round(Math.max(0, i.qty) * i.cost)));
+    return { cells, sub: subOf(i.code, i.location), mark: isLow(i) };
+  });
+  const itemsWord = t.items === 1 ? '1 item' : `${formatQty(t.items, locale)} items`;
+  const unitsWord = `${formatQty(t.units, locale)} units`;
+  const value = showValue ? `, ${money(t.valueCents)} at cost${t.noCost > 0 ? ` (${t.noCost} without a cost)` : ''}` : '';
+  return { title: 'Stock list', summary: `${itemsWord}, ${unitsWord}${value}. Bold rows are at or under their reorder level.`, cols, rows };
+}
+
+/** The whole sheet, page by page. Always at least one page. */
+export function layoutSheet(m: Measure, input: SheetInput): Page[] {
   const { width: W, height: H } = PAPER_SIZE[input.paper];
-  const ops: Op[] = [];
-  const unit = input.unit;
-  const loc = input.locale;
-  const text = (x: number, y: number, s: string, font: FontKey, size: number, color = PAGE_INK) => ops.push({ k: 'text', x, y, text: m.clean(s, font), font, size, color });
-  const right = (x: number, y: number, s: string, font: FontKey, size: number, color = PAGE_INK) => text(x - m.width(m.clean(s, font), font, size), y, s, font, size, color);
-  const center = (x: number, y: number, s: string, font: FontKey, size: number, color = PAGE_INK) => text(x - m.width(m.clean(s, font), font, size) / 2, y, s, font, size, color);
+  const { title, summary, cols, rows } = sheetTable(input);
+  const inner = W - 2 * M;
+  const fixed = cols.reduce((a, c) => a + c.w, 0);
+  const widths = cols.map((c) => (c.w === 0 ? inner - fixed : c.w));
+  const xs: number[] = [];
+  widths.reduce((x, w) => (xs.push(x), x + w), M);
 
-  const rangeLabel = RANGES.find((r) => r.id === input.range)!.label;
-  const data = chartData(input.readings, input.from, input.to);
-  const sum = summary(data.points);
+  const pages: Page[] = [];
+  let ops: Op[] = [];
+  let y = 0;
+  const text = (x: number, yy: number, t: string, font: FontKey, size: number, color: string, align: 'left' | 'right' = 'left', max = inner) => {
+    const s = fit(m, t, font, size, max);
+    if (!s) return;
+    const tx = align === 'right' ? x - m.width(s, font, size) : x;
+    ops.push({ k: 'text', x: tx, y: yy, text: s, font, size, color });
+  };
 
-  // Head
-  let y = M + 20;
-  text(M, y, `Air pressure, last ${rangeLabel}`, 'bold', 22);
-  y += 18;
-  text(M, y, `${formatDate(input.from, loc)} to ${formatDate(input.to, loc)}. In ${unit}, as read by this iPhone's pressure sensor.`, 'regular', 10, PAGE_SOFT);
+  const header = (first: boolean) => {
+    y = M;
+    if (first) {
+      if (input.business.trim()) {
+        text(M, y + 16, input.business.trim(), 'bold', 18, PAGE_INK);
+        y += 26;
+      }
+      text(M, y + 20, title, 'bold', 22, PAGE_INK);
+      text(W - M, y + 20, formatDate(input.now, input.locale), 'regular', 11, PAGE_SOFT, 'right', 160);
+      y += 32;
+      text(M, y + 10, summary, 'regular', 10, PAGE_SOFT);
+      y += 22;
+    } else {
+      text(M, y + 12, `${input.business.trim() ? `${input.business.trim()}, ` : ''}${title}`, 'bold', 11, PAGE_SOFT);
+      y += 22;
+    }
+    ops.push({ k: 'line', x1: M, y1: y, x2: W - M, y2: y, color: PAGE_INK, lw: 1.2 });
+    cols.forEach((c, i) => {
+      const x = c.align === 'right' ? xs[i] + widths[i] - 4 : xs[i] + (i === 0 ? 0 : 4);
+      text(x, y + 15, c.head, 'bold', 8.5, PAGE_SOFT, c.align, widths[i] - 8);
+    });
+    y += HEAD_H;
+    ops.push({ k: 'line', x1: M, y1: y, x2: W - M, y2: y, color: PAGE_RULE, lw: 0.6 });
+  };
 
-  // Summary: four cells
-  y += 16;
-  const cells: [string, string][] = sum
-    ? [
-        ['Latest', `${formatPressure(sum.last.hpa, unit, loc)} ${unit}`],
-        ['High', `${formatPressure(sum.high.hpa, unit, loc)} ${unit}`],
-        ['Low', `${formatPressure(sum.low.hpa, unit, loc)} ${unit}`],
-        ['Change', `${sum.change < 0 ? '-' : '+'}${formatChange(sum.change, unit, loc)} ${unit}`],
-      ]
-    : [['Readings', 'None in this range']];
-  const cw = (W - 2 * M) / 4;
-  ops.push({ k: 'rect', x: M, y, w: W - 2 * M, h: 48, stroke: PAGE_RULE, lw: 0.8 });
-  cells.forEach(([label, value], i) => {
-    const x = M + i * cw;
-    if (i > 0) ops.push({ k: 'line', x1: x, y1: y, x2: x, y2: y + 48, color: PAGE_RULE, lw: 0.8 });
-    text(x + 10, y + 17, label.toUpperCase(), 'bold', 7.5, PAGE_SOFT);
-    text(x + 10, y + 36, fit(m, value, 'medium', 13, cw - 16), 'medium', 13);
+  const finish = () => pages.push({ width: W, height: H, ops });
+  header(true);
+  const bottom = H - M - 18;
+  if (rows.length === 0) {
+    text(M, y + 22, input.kind === 'low' ? 'Every item is above its reorder level.' : 'No items.', 'regular', SIZE, PAGE_SOFT);
+  }
+  rows.forEach((r, n) => {
+    if (y + ROW_H > bottom) {
+      finish();
+      ops = [];
+      header(false);
+    }
+    if (n % 2 === 1) ops.push({ k: 'rect', x: M, y, w: inner, h: ROW_H, fill: PAGE_BAND });
+    const font: FontKey = r.mark ? 'bold' : 'regular';
+    r.cells.forEach((c, i) => {
+      const col = cols[i];
+      const x = col.align === 'right' ? xs[i] + widths[i] - 4 : xs[i] + (i === 0 ? 4 : 4);
+      text(x, y + (r.sub && i === 0 ? 13 : 18), c, font, SIZE, PAGE_INK, col.align, widths[i] - 8);
+    });
+    if (r.sub) text(xs[0] + 4, y + 24, r.sub, 'regular', SUB, PAGE_FAINT, 'left', widths[0] - 8);
+    y += ROW_H;
   });
-  y += 48 + 26;
-
-  // Chart
-  const scale = pressureScale(data.points.map((p) => p.hpa), unit);
-  const cx = M + 44;
-  const cwid = W - M - cx;
-  const ctop = y;
-  const ch = Math.round(H * 0.36);
-  const X = (t: number) => cx + ((t - input.from) / Math.max(1, input.to - input.from)) * cwid;
-  const Y = (hpa: number) => ctop + ch - ((fromHpa(hpa, unit) - scale.min) / Math.max(1e-9, scale.max - scale.min)) * ch;
-  for (const g of data.gaps) {
-    const gx = X(g.from);
-    const gw = Math.max(0.5, X(g.to) - gx);
-    ops.push({ k: 'rect', x: gx, y: ctop, w: gw, h: ch, fill: PAGE_GAP });
-    for (const [x1, y1, x2, y2] of hatchLines(gx, ctop, gw, ch, 5)) ops.push({ k: 'line', x1, y1, x2, y2, color: PAGE_HATCH, lw: 0.5 });
-  }
-  for (const t of scale.ticks) {
-    const ty = ctop + ch - ((t - scale.min) / Math.max(1e-9, scale.max - scale.min)) * ch;
-    ops.push({ k: 'line', x1: cx, y1: ty, x2: cx + cwid, y2: ty, color: PAGE_RULE, lw: 0.6 });
-    right(cx - 6, ty + 3, t.toFixed(scale.decimals), 'regular', 8, PAGE_SOFT);
-  }
-  ops.push({ k: 'rect', x: cx, y: ctop, w: cwid, h: ch, stroke: PAGE_FAINT, lw: 0.8 });
-  for (const t of timeTicks(input.from, input.to, input.range)) {
-    const tx = X(t);
-    ops.push({ k: 'line', x1: tx, y1: ctop + ch, x2: tx, y2: ctop + ch + 4, color: PAGE_FAINT, lw: 0.8 });
-    center(tx, ctop + ch + 14, tickLabel(t, input.range, loc), 'regular', 8, PAGE_SOFT);
-  }
-  for (const run of thin(data, 300)) {
-    if (run.length === 1) ops.push({ k: 'dot', x: X(run[0].t), y: Y(run[0].hpa), r: 1.8, fill: PAGE_LINE });
-    for (let i = 1; i < run.length; i++) ops.push({ k: 'line', x1: X(run[i - 1].t), y1: Y(run[i - 1].hpa), x2: X(run[i].t), y2: Y(run[i].hpa), color: PAGE_LINE, lw: 1.6 });
-  }
-  const shown = [...input.notes].filter((n) => n.t >= input.from && n.t <= input.to).sort((a, b) => a.t - b.t);
-  shown.forEach((n, i) => {
-    const nx = X(n.t);
-    ops.push({ k: 'line', x1: nx, y1: ctop + 12, x2: nx, y2: ctop + ch, color: PAGE_SOFT, lw: 0.7, dash: [2, 2] });
-    ops.push({ k: 'dot', x: nx, y: ctop + 8, r: 6.5, fill: PAGE_INK });
-    center(nx, ctop + 10.8, String(i + 1), 'bold', 7.5, '#FFFFFF');
+  finish();
+  const total = pages.length;
+  pages.forEach((p, i) => {
+    const s = `Page ${i + 1} of ${total}`;
+    p.ops.push({ k: 'line', x1: M, y1: H - M - 8, x2: W - M, y2: H - M - 8, color: PAGE_RULE, lw: 0.6 });
+    p.ops.push({ k: 'text', x: W - M - m.width(s, 'regular', 8), y: H - M + 4, text: s, font: 'regular', size: 8, color: PAGE_FAINT });
   });
-  y = ctop + ch + 30;
-  if (data.gaps.length > 0 && data.points.length > 0) {
-    // The legend's sample is the gap itself: the same fill and hatch, a short bar with no outline.
-    ops.push({ k: 'rect', x: M, y: y - 8, w: 22, h: 9, fill: PAGE_GAP });
-    for (const [x1, y1, x2, y2] of hatchLines(M, y - 8, 22, 9, 5)) ops.push({ k: 'line', x1, y1, x2, y2, color: PAGE_HATCH, lw: 0.5 });
-    text(M + 28, y, GAP_TEXT, 'regular', 9, PAGE_SOFT);
-    y += 16;
-  }
+  return pages;
+}
 
-  // Notes table
-  y += 14;
-  text(M, y, 'NOTES', 'bold', 8, PAGE_SOFT);
-  y += 8;
-  ops.push({ k: 'line', x1: M, y1: y, x2: W - M, y2: y, color: PAGE_INK, lw: 1 });
-  const cols = { n: M, when: M + 24, label: M + 150, p: W - M - 150, trend: W - M };
-  const footTop = H - M - 26;
-  if (shown.length === 0) {
-    y += 18;
-    text(M, y, 'No notes in this range.', 'regular', 10, PAGE_SOFT);
-  }
-  let i = 0;
-  for (; i < shown.length; i++) {
-    if (y + 18 > footTop - 14) break;
-    const n = shown[i];
-    y += 18;
-    text(cols.n, y, String(i + 1), 'bold', 10);
-    text(cols.when, y, `${formatShortDate(n.t, loc)}, ${formatTime(n.t, loc)}`, 'regular', 10, PAGE_SOFT);
-    text(cols.label, y, fit(m, n.label, 'medium', 10, cols.p - cols.label - 70), 'medium', 10);
-    right(cols.p + 40, y, n.hpa != null ? `${formatPressure(n.hpa, unit, loc)} ${unit}` : 'No reading', 'regular', 10);
-    const tr = n.changeHpa == null ? '' : `${DIRECTION_WORD[directionOf(n.changeHpa)]}, ${formatChange(n.changeHpa, unit, loc)} in 3 h`;
-    right(cols.trend, y, tr, 'regular', 10, PAGE_SOFT);
-    ops.push({ k: 'line', x1: M, y1: y + 6, x2: W - M, y2: y + 6, color: PAGE_RULE, lw: 0.5 });
-  }
-  if (i < shown.length) {
-    y += 16;
-    text(M, y, `${shown.length - i} more ${shown.length - i === 1 ? 'note is' : 'notes are'} in the CSV export.`, 'regular', 9, PAGE_SOFT);
-  }
-
-  // Footer
-  ops.push({ k: 'line', x1: M, y1: footTop, x2: W - M, y2: footTop, color: PAGE_RULE, lw: 0.6 });
-  text(M, footTop + 14, "Recorded with Barometer on this iPhone. Station pressure from the phone's own sensor, not adjusted to sea level.", 'regular', 8, PAGE_FAINT);
-  text(M, footTop + 25, 'Empty stretches are times with no reading; nothing is filled in. Note labels are the person’s own.', 'regular', 8, PAGE_FAINT);
-  return { width: W, height: H, ops };
+/** "Stock list 2026-12-09" for the file name. */
+export function sheetFileParts(title: string, now: number): string[] {
+  const d = new Date(now);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return [title, day];
 }

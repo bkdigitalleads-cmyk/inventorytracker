@@ -1,129 +1,167 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useTheme, space } from '../theme';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useTheme, space, type } from '../theme';
 import { useData } from '../data';
 import { useApp } from '../state';
-import { canExport } from '../gates';
-import { getDb } from '../db/native';
-import * as repo from '../db/repo';
-import { rangeMs, type RangeId } from '../chart';
-import { paperForRegion } from '../pdf/layout';
-import { chartPage, chartPdf, pageKit, type PageKit } from '../pageAssets';
-import { csvFileName, readingsCsv } from '../csv';
-import { dayKey } from '../rules';
+import { canExportCsv, canExportPdf, canSeeValue } from '../gates';
+import { countTitle, diffs } from '../count';
+import { lowItems } from '../stock';
+import { sortItems } from '../search';
+import { countCsv, lowCsv, stockCsv } from '../csv';
+import { sheetFileParts, type Page, type SheetInput, type SheetKind } from '../pdf/layout';
+import { pageKit, sheetPages, sheetPdf } from '../pageAssets';
 import { printPdf, safeFileName, shareFileAt, writeCsvFile, writePdfFile } from '../exporting';
 import { maybeRequestReview } from '../reviews';
 import PageView from '../ui/PageView';
-import { Action, Caps, Outline, Segments, Small, TopBar } from '../ui/Kit';
+import { Bar, Choice, Entry, Go, Hint, Plain, type Work } from '../ui/Shelf';
 import { savedHaptic } from '../ui/motion';
 
-const LABEL: Record<'24h' | '7d' | '30d', string> = { '24h': '24 hours', '7d': '7 days', '30d': '30 days' };
+export type ExportWhat = { kind: 'stock' } | { kind: 'low' } | { kind: 'count'; id: string };
 
 /**
- * Export: a one-page PDF chart for a doctor or a trip log, and a CSV of
- * every reading and note, through the share sheet or Print. Pro.
+ * One place to get a sheet out: the stock list, the low stock list or a
+ * kept count, as a PDF (shared or printed) or a CSV. The business name
+ * goes at the top of the PDF; nothing of ours is on it.
  */
-export default function Export({ onBack }: { onBack: () => void }) {
+export default function Export({ what, onBack }: { what: ExportWhat; onBack: () => void }) {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
   const data = useData();
   const { isPro, askPro, say } = useApp();
-  const [range, setRange] = useState<'24h' | '7d' | '30d'>('7d');
-  const [kit, setKit] = useState<PageKit | null>(null);
+  const { width } = useWindowDimensions();
+  const loc = data.locale.tag;
+  const [kind, setKind] = useState<SheetKind>(what.kind);
+  const [business, setBusiness] = useState(data.prefs.business);
+  const [pages, setPages] = useState<Page[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<null | 'pdf' | 'print' | 'csv'>(null);
-  const region = data.locale.region;
-  const unit = data.prefs.pressureUnit;
+  const [pdfWork, setPdfWork] = useState<Work>('idle');
+  const [printWork, setPrintWork] = useState<Work>('idle');
+  const [csvWork, setCsvWork] = useState<Work>('idle');
+  // A PDF made on this screen can be shared and printed without counting twice.
+  const madeHere = useRef(false);
+  const count = what.kind === 'count' ? data.counts.find((c) => c.id === what.id) ?? null : null;
+
+  const input = useMemo<SheetInput>(() => {
+    const now = Date.now();
+    const base = { business, showValue: canSeeValue(isPro), currency: data.currency, locale: loc, paper: data.paper, now };
+    if (kind === 'count' && count) return { ...base, kind, count: { title: countTitle(count.location), at: count.appliedAt ?? count.startedAt, diffs: diffs(count.lines, new Map(), true) } };
+    if (kind === 'low') return { ...base, kind, items: lowItems(data.items) };
+    return { ...base, kind: 'stock', items: sortItems(data.items, 'name') };
+  }, [kind, business, isPro, data.items, data.currency, data.paper, loc, count]);
 
   useEffect(() => {
-    pageKit().then(setKit, () => setFailed(true));
-  }, []);
+    let live = true;
+    pageKit()
+      .then((kit) => live && setPages(sheetPages(kit, input)))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [input]);
 
-  const now = Date.now();
-  const from = now - rangeMs(range as RangeId);
-  const page = useMemo(
-    () => (kit ? chartPage(kit, { readings: data.readings, notes: data.notes, range, from, to: now, unit, paper: paperForRegion(region), locale: data.locale.tag }) : null),
-    // Laid out again when the range, unit or data change, not every second.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [kit, range, unit, data.readings, data.notes, region]
-  );
+  const title = kind === 'count' && count ? countTitle(count.location) : kind === 'low' ? 'Low stock' : 'Stock list';
+  const keepName = () => {
+    if (business.trim() !== data.prefs.business) data.setPrefs({ business: business.trim() });
+  };
+  const pdfWhy = pages ? null : failed ? 'The sheet could not be made. Close this screen and try again.' : 'Making the sheet.';
+  const pdfAllowed = madeHere.current || canExportPdf(isPro, data.pdfsMade);
 
-  const go = async (how: 'pdf' | 'print' | 'csv') => {
-    if (busy) return;
-    if (!canExport(isPro) && !(await askPro('export'))) return;
-    setBusy(how);
+  const makePdf = async (): Promise<string> => {
+    const kit = await pageKit();
+    const bytes = await sheetPdf(kit, pages ?? sheetPages(kit, input), title, business);
+    const uri = writePdfFile(safeFileName(sheetFileParts(title, input.now), 'pdf'), bytes);
+    if (!madeHere.current) {
+      madeHere.current = true;
+      await data.notePdf();
+    }
+    return uri;
+  };
+
+  const withPdf = async (set: (w: Work) => void, use: (uri: string) => Promise<void>, done: string | null) => {
+    keepName();
+    if (!pdfAllowed && !(await askPro('pdf'))) return;
+    set('busy');
     try {
-      if (how === 'csv') {
-        // Every stored reading, not only the month the charts keep in memory.
-        const all = await repo.readingsSince(await getDb(), -Infinity);
-        const uri = writeCsvFile(csvFileName(dayKey(now)), readingsCsv(all, data.notes, unit));
-        await shareFileAt(uri, 'csv', 'Barometer readings');
-        say('CSV ready.');
-      } else {
-        if (!kit || !page) return;
-        const bytes = await chartPdf(kit, page);
-        const uri = writePdfFile(safeFileName(['Barometer', LABEL[range], dayKey(now)], 'pdf'), bytes);
-        if (how === 'print') await printPdf(uri);
-        else await shareFileAt(uri, 'pdf', 'Barometer chart');
-        say('Chart ready.');
-      }
+      const uri = await makePdf();
+      await use(uri);
       savedHaptic();
+      set('done');
+      if (done) say(done);
+      setTimeout(() => set('idle'), 1600);
       maybeRequestReview('firstExport');
     } catch {
-      Alert.alert('The export did not go out', 'Try once more. If it keeps happening, close the app and open it again.');
-    } finally {
-      setBusy(null);
+      set('idle');
+      say('The PDF could not be made. Try again.');
     }
   };
 
-  const w = width - space.l * 2;
+  const shareCsv = async () => {
+    keepName();
+    if (!canExportCsv(isPro) && !(await askPro('csv'))) return;
+    setCsvWork('busy');
+    try {
+      const csv = kind === 'count' && count ? countCsv(diffs(count.lines, new Map(), true)) : kind === 'low' ? lowCsv(data.items) : stockCsv(sortItems(data.items, 'name'));
+      const uri = writeCsvFile(safeFileName(sheetFileParts(title, Date.now()), 'csv'), csv);
+      await shareFileAt(uri, 'csv', title);
+      savedHaptic();
+      setCsvWork('done');
+      say('Saved as CSV.');
+      setTimeout(() => setCsvWork('idle'), 1600);
+      maybeRequestReview('firstExport');
+    } catch {
+      setCsvWork('idle');
+      say('The CSV could not be made. Try again.');
+    }
+  };
+
+  const pageWidth = Math.min(width - space.l * 2, 520);
+  const free = !isPro && !madeHere.current;
+  const pdfNote = free ? (data.pdfsMade === 0 ? 'Your first PDF is free. After that, PDF and CSV come with Pro.' : 'PDF and CSV come with Pro.') : null;
+
   return (
     <View style={{ flex: 1 }}>
-      <TopBar theme={theme} title="Export" onBack={onBack} />
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Segments
-          theme={theme}
-          label="Chart range"
-          value={range}
-          onChange={setRange}
-          options={[
-            { id: '24h', label: '24 hours' },
-            { id: '7d', label: '7 days' },
-            { id: '30d', label: '30 days' },
-          ]}
-        />
-        <View style={[styles.paper, { borderColor: theme.edge }]}>
-          {page ? (
-            <PageView page={page} width={w} label={`A one-page chart of the last ${LABEL[range]} with the notes`} />
-          ) : failed ? (
-            <Small theme={theme} style={{ padding: space.l }}>
-              The chart could not be drawn. Close the app and open it again.
-            </Small>
+      <Bar theme={theme} onBack={onBack} title="Share" />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {what.kind !== 'count' ? (
+          <Choice
+            theme={theme}
+            label="Sheet"
+            value={kind}
+            onChange={(k) => {
+              setPages(null);
+              setKind(k);
+            }}
+            options={[
+              { id: 'stock', label: 'Stock list' },
+              { id: 'low', label: 'Low stock' },
+            ]}
+          />
+        ) : null}
+        <Entry theme={theme} label="Business name, at the top of the sheet" value={business} onChangeText={setBusiness} onEndEditing={keepName} placeholder="Your business" maxLength={80} autoCapitalize="words" returnKeyType="done" />
+        <View style={{ alignItems: 'center', gap: space.s }}>
+          {pages ? (
+            <>
+              <PageView page={pages[0]} width={pageWidth} label={`${title}, first page`} />
+              {pages.length > 1 ? <Hint theme={theme}>{`${pages.length} pages`}</Hint> : null}
+            </>
           ) : (
-            <View style={{ width: w, height: w * 1.29, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.paper }}>
-              <ActivityIndicator color="#4A5258" />
-            </View>
+            <View style={{ width: pageWidth, height: pageWidth * 1.3, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: theme.edge }} />
           )}
         </View>
-        <Small theme={theme}>{paperForRegion(region) === 'letter' ? 'US Letter' : 'A4'}, one page, in {unit}. Gaps stay empty; nothing is filled in.</Small>
-        <Caps theme={theme} style={{ marginTop: space.s }}>
-          Spreadsheet
-        </Caps>
-        <Small theme={theme} style={{ marginTop: -space.s }}>
-          Every stored reading and note, with the time, the pressure in hPa{unit !== 'hPa' && unit !== 'mbar' ? ` and ${unit}` : ''}, and whether it came from the app open or the background.
-        </Small>
-        <Outline theme={theme} label="Share CSV" glyph="file" onPress={() => go('csv')} disabled={busy != null} />
+        {!canSeeValue(isPro) ? <Hint theme={theme}>Value at cost is left off. It comes with Pro.</Hint> : null}
       </ScrollView>
-      <View style={[styles.foot, { borderTopColor: theme.rule, backgroundColor: theme.face }]}>
-        <Action theme={theme} label="Share PDF" glyph="share" onPress={() => go('pdf')} busy={busy === 'pdf'} disabled={!page} />
-        <Outline theme={theme} label="Print" glyph="print" onPress={() => go('print')} disabled={!page || busy != null} />
+      <View style={[styles.foot, { borderTopColor: theme.edge, backgroundColor: theme.bg }]}>
+        {pdfNote ? <Text style={[type.small, { color: theme.inkSoft, textAlign: 'center' }]}>{pdfNote}</Text> : null}
+        <Go theme={theme} label="Share PDF" icon="share" work={pdfWork} why={pdfWhy} onPress={() => withPdf(setPdfWork, (uri) => shareFileAt(uri, 'pdf', title), 'Saved as PDF.')} />
+        <View style={{ flexDirection: 'row', gap: space.s }}>
+          <Plain theme={theme} style={{ flex: 1 }} label="Print" icon="sheet" work={printWork} why={pdfWhy} onPress={() => withPdf(setPrintWork, printPdf, null)} />
+          <Plain theme={theme} style={{ flex: 1 }} label="Share CSV" icon="share" work={csvWork} onPress={shareCsv} />
+        </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { padding: space.l, gap: space.m, paddingBottom: space.xl },
-  paper: { borderWidth: 1, alignSelf: 'center', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
-  foot: { borderTopWidth: 1, padding: space.l, gap: space.s },
+  scroll: { padding: space.l, paddingTop: space.s, gap: space.l, paddingBottom: space.xl },
+  foot: { borderTopWidth: 1, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.m, gap: space.s },
 });

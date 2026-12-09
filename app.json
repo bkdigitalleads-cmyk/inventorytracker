@@ -1,26 +1,26 @@
 {
   "expo": {
-    "name": "Barometer",
-    "slug": "barometer",
-    "scheme": "barometer",
+    "name": "Inventory",
+    "slug": "inventorytracker",
+    "scheme": "inventorytracker",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#ECEEEA",
+    "backgroundColor": "#F4F4F1",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.bwk.barometer",
-      "buildNumber": "2",
+      "bundleIdentifier": "com.bwk.inventorytracker",
+      "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "LSApplicationCategoryType": "public.app-category.weather"
+        "LSApplicationCategoryType": "public.app-category.business"
       }
     },
     "android": {
-      "package": "com.bwk.barometer",
+      "package": "com.bwk.inventorytracker",
       "adaptiveIcon": {
-        "backgroundColor": "#ECEEEA",
+        "backgroundColor": "#F4F4F1",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
@@ -33,19 +33,25 @@
       "expo-sqlite",
       "expo-localization",
       [
-        "expo-sensors",
+        "expo-camera",
         {
-          "motionPermission": "Barometer reads the air pressure sensor in your iPhone to show the pressure, your elevation and how they change."
+          "cameraPermission": "Inventory uses the camera only to read barcodes and take item photos. Nothing leaves your iPhone.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
-        "expo-location",
+        "expo-image-picker",
         {
-          "locationWhenInUsePermission": "Only on the Altimeter tab, when you tap Use my location, to get a starting elevation. Your location stays on this iPhone.",
-          "locationAlwaysAndWhenInUsePermission": false,
-          "locationAlwaysPermission": false,
-          "motionUsagePermission": "Barometer reads the air pressure sensor in your iPhone to show the pressure, your elevation and how they change.",
-          "isIosBackgroundLocationEnabled": false
+          "photosPermission": false,
+          "cameraPermission": "Inventory uses the camera only to read barcodes and take item photos. Nothing leaves your iPhone.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Inventory uses Face ID to lock the app, so only you can open your stock list."
         }
       ],
       [
@@ -54,20 +60,19 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
           "resizeMode": "contain",
-          "backgroundColor": "#ECEEEA",
+          "backgroundColor": "#F4F4F1",
           "dark": {
             "image": "./assets/splash-icon-dark.png",
-            "backgroundColor": "#0A0F12"
+            "backgroundColor": "#0C0D0E"
           }
         }
       ],
-      "./plugins/withBackgroundReadings",
       "./plugins/withoutPushEntitlement"
     ],
     "extra": {
-      "revenueCatApiKeyIos": "appl_vsUTOQSBmWxAOEuwbshqWvuMqdC",
+      "revenueCatApiKeyIos": "TODO_COWORK_REVENUECAT_IOS_KEY",
       "eas": {
-        "projectId": "e34c37bf-76bb-4de5-a5da-1c98131c247e"
+        "projectId": "TODO_COWORK_EAS_PROJECT_ID"
       }
     },
     "owner": "bkdeveloper123"

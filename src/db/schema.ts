@@ -1,5 +1,6 @@
 /**
- * The database layout and its migrations. Pure (no native imports), so
+ * The database layout and its migrations (items, their movements, counts
+ * with their lines as JSON, and key/value settings). Pure (no native imports), so
  * `npm test` runs the same migrations on Node's SQLite.
  *
  * Rules: MIGRATIONS only ever grows. A shipped migration is never edited
@@ -26,20 +27,44 @@ export const MIGRATIONS: string[] = [
     key TEXT PRIMARY KEY NOT NULL,
     value TEXT NOT NULL
   );
-  CREATE TABLE readings (
-    t INTEGER PRIMARY KEY NOT NULL,
-    hpa REAL NOT NULL,
-    source TEXT NOT NULL DEFAULT 'open'
-  );
-  CREATE TABLE notes (
+  CREATE TABLE items (
     id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    qty REAL NOT NULL DEFAULT 0,
+    unit TEXT NOT NULL DEFAULT 'each',
+    photo TEXT,
+    code TEXT,
+    code_key TEXT,
+    location TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    cost INTEGER,
+    price INTEGER,
+    reorder_at REAL,
+    notes TEXT NOT NULL DEFAULT '',
+    sample INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX items_code_key ON items (code_key);
+  CREATE TABLE movements (
+    id TEXT PRIMARY KEY NOT NULL,
+    item_id TEXT NOT NULL,
     t INTEGER NOT NULL,
-    label TEXT NOT NULL,
-    hpa REAL,
-    change_hpa REAL,
+    delta REAL NOT NULL,
+    kind TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    after REAL NOT NULL,
+    count_id TEXT,
     created_at INTEGER NOT NULL
   );
-  CREATE INDEX notes_t ON notes (t);
+  CREATE INDEX movements_item ON movements (item_id, t);
+  CREATE TABLE counts (
+    id TEXT PRIMARY KEY NOT NULL,
+    location TEXT NOT NULL DEFAULT '',
+    started_at INTEGER NOT NULL,
+    applied_at INTEGER,
+    lines TEXT NOT NULL DEFAULT '[]'
+  );
   `,
 ];
 

@@ -3,7 +3,6 @@ import { AppState as RNAppState } from 'react-native';
 import { initPurchases, getIsPro, checkPro, onProChange } from './purchases';
 import { syncTrialReminder } from './reminder';
 import { hasSandboxPro } from './testing';
-import { isTestBuildNative } from './background';
 import { kvGet, kvSet } from './store';
 import type { PaywallReason } from './gates';
 
@@ -89,9 +88,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [ready]);
 
-  // Test builds only: development, a TestFlight build (its receipt is a
-  // sandbox one), or a phone whose Pro is a sandbox purchase. Never the App Store build.
-  const testBuild = __DEV__ || isTestBuildNative() || sandbox;
+  // Test builds only: development, or a phone whose Pro is a sandbox
+  // purchase (TestFlight purchases are). Never the App Store build. With no
+  // native module in this app there is no receipt check: on a TestFlight
+  // build, buy Pro once in the sandbox and the test menu appears (as in
+  // Timestamp Camera).
+  const testBuild = __DEV__ || sandbox;
   const isPro = storePro && !(testBuild && actFree);
   const proRef = useRef(isPro);
   proRef.current = isPro;

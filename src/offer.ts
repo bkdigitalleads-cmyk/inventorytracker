@@ -3,12 +3,13 @@
  * The store objects come from RevenueCat; these only look at plain fields,
  * so prices and trial lengths always come from StoreKit.
  *
- * Engine copy (Signature Maker 1.0.2, from Migraine Log, Image to Text,
- * Pumping and Odo 1.0.6): three rows, weekly ($rc_weekly, with the free
- * trial), yearly ($rc_annual) and lifetime ($rc_lifetime, a one-time
- * non-consumable). One change from Signature Maker: weekly is listed first
- * and preselected on both paywalls, as briefed. trialLength,
- * trialLabelFrom, trialReminderAt and yearlySavingPct are unchanged.
+ * Engine copy (Barometer, from Cash Counter, Signature Maker 1.0.2,
+ * Migraine Log, Image to Text, Pumping and Odo 1.0.6): three rows, yearly
+ * ($rc_annual), weekly ($rc_weekly) and lifetime ($rc_lifetime, a one-time
+ * non-consumable). One change from Barometer: the order is Attendance
+ * Tracker's live one, Yearly first and preselected on both paywalls, then
+ * Weekly, then Lifetime. trialLength, trialLabelFrom, trialReminderAt and
+ * yearlySavingPct are unchanged.
  */
 
 export interface IntroLike {
@@ -54,13 +55,12 @@ export function planTypeOf(packageType: string): PlanType | null {
 }
 
 /**
- * The plans shown, in order: weekly first (it carries the free trial), then
- * yearly, then lifetime, on the onboarding paywall and in the app alike.
- * (Signature Maker put lifetime first in the app; this app was briefed with
- * weekly first and preselected everywhere.)
+ * The plans shown, in order: yearly first (the plan that converts in
+ * Attendance Tracker), then weekly, then lifetime, on the onboarding
+ * paywall and in the app alike.
  */
 export function planOrder(_onboarding: boolean): PlanType[] {
-  return ['WEEKLY', 'ANNUAL', 'LIFETIME'];
+  return ['ANNUAL', 'WEEKLY', 'LIFETIME'];
 }
 
 /** The preselected plan among those the store returned. */
@@ -83,17 +83,13 @@ export function yearlySavingPct(weeklyPrice: number, yearlyPrice: number): numbe
 
 /**
  * The always-visible 3.1.2(c) disclosure, from the prices StoreKit returned.
- * `trial` is "3 days free" or null.
+ * `trial` (weekly) and `yearlyTrial` are "3 days free" or null, from StoreKit.
  */
-export function disclosureText(p: { weekly?: string | null; yearly?: string | null; lifetime?: string | null; trial?: string | null }): string {
+export function disclosureText(p: { weekly?: string | null; yearly?: string | null; lifetime?: string | null; trial?: string | null; yearlyTrial?: string | null }): string {
   const parts: string[] = [];
-  if (p.yearly) parts.push(`Yearly ${p.yearly}/year is an auto-renewing subscription billed once a year until cancelled.`);
-  if (p.weekly)
-    parts.push(
-      `Weekly ${p.weekly}/week is an auto-renewing subscription billed once a week until cancelled${
-        p.trial ? `; it starts with ${p.trial} and you are not charged until the trial ends` : ''
-      }.`
-    );
+  const trial = (t?: string | null) => (t ? `; it starts with ${t} and you are not charged until the trial ends` : '');
+  if (p.yearly) parts.push(`Yearly ${p.yearly}/year is an auto-renewing subscription billed once a year until cancelled${trial(p.yearlyTrial)}.`);
+  if (p.weekly) parts.push(`Weekly ${p.weekly}/week is an auto-renewing subscription billed once a week until cancelled${trial(p.trial)}.`);
   if (p.lifetime) parts.push(`Lifetime ${p.lifetime} is a one-time purchase, not a subscription.`);
   const head = parts.length > 0 ? parts.join(' ') : 'Pro is offered as a weekly or yearly auto-renewing subscription, or a one-time lifetime purchase.';
   return `${head} Payment is charged to your Apple ID. Cancel a subscription anytime in your Apple ID settings at least 24 hours before the period ends.`;

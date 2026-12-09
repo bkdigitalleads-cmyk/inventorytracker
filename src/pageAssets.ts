@@ -1,20 +1,19 @@
 /**
- * The PDF chart's font bytes from the app bundle (expo-asset), loaded
- * once, and what is built on them: the measurer, the page, and the
+ * The PDF sheets' font bytes from the app bundle (expo-asset), loaded
+ * once, and what is built on them: the measurer, the pages, and the
  * finished PDF.
  */
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import type { FontKey, Page, PageInput } from './pdf/layout';
-import { layoutPage } from './pdf/layout';
+import type { FontKey, Page, SheetInput } from './pdf/layout';
+import { layoutSheet } from './pdf/layout';
 import { FontBytes, makeMeasure } from './pdf/fonts';
 import type { Measure } from './pdf/layout';
 import { writePdf } from './pdf/pdf';
 
 const MODULES: Record<FontKey, number> = {
-  regular: require('../assets/fonts/ArchivoTab-Regular.ttf'),
-  medium: require('../assets/fonts/ArchivoTab-Medium.ttf'),
-  bold: require('../assets/fonts/ArchivoTab-Bold.ttf'),
+  regular: require('../assets/fonts/AtkinsonNextTab-Regular.ttf'),
+  bold: require('../assets/fonts/AtkinsonNextTab-Bold.ttf'),
 };
 
 export interface PageKit {
@@ -34,7 +33,7 @@ async function load(): Promise<PageKit> {
   return { bytes, measure: makeMeasure(bytes) };
 }
 
-/** Fonts for laying out and writing the PDF chart, loaded on first use. */
+/** Fonts for laying out and writing the PDF sheets, loaded on first use. */
 export function pageKit(): Promise<PageKit> {
   if (!loading) {
     loading = load().catch((e) => {
@@ -45,10 +44,10 @@ export function pageKit(): Promise<PageKit> {
   return loading;
 }
 
-export function chartPage(kit: PageKit, input: PageInput): Page {
-  return layoutPage(kit.measure, input);
+export function sheetPages(kit: PageKit, input: SheetInput): Page[] {
+  return layoutSheet(kit.measure, input);
 }
 
-export function chartPdf(kit: PageKit, page: Page): Promise<Uint8Array> {
-  return writePdf([page], kit.bytes, { title: 'Air pressure', subject: 'Barometer readings and notes' });
+export function sheetPdf(kit: PageKit, pages: Page[], title: string, business: string): Promise<Uint8Array> {
+  return writePdf(pages, kit.bytes, { title, subject: title, creator: business.trim() });
 }

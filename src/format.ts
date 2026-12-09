@@ -58,10 +58,3 @@ export function formatAgo(ms: number, now: number, locale = 'en-US'): string {
   if (h < 12) return h === 1 ? '1 hour ago' : `${h} hours ago`;
   return formatMoment(ms, now, locale);
 }
-
-/** A tick label on the time axis for a range. */
-export function tickLabel(ms: number, range: '3h' | '24h' | '7d' | '30d', locale = 'en-US'): string {
-  if (range === '3h' || range === '24h') return formatHour(ms, locale);
-  if (range === '7d') return formatWeekday(ms, locale);
-  return formatShortDate(ms, locale);
-}

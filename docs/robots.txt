@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bkdigitalleads-cmyk.github.io/barometer/sitemap.xml
+Sitemap: https://bkdigitalleads-cmyk.github.io/inventorytracker/sitemap.xml

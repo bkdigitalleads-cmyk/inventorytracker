@@ -1,5 +1,5 @@
 // The database on Node's SQLite (the same migrations and SQL the app runs
-// on expo-sqlite) and the one-page PDF chart, written by pdf-lib and read
+// on expo-sqlite) and the PDF stock sheets, written by pdf-lib and read
 // back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,15 +9,16 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PDFDocument } from 'pdf-lib';
 
-const S = await import('../src/db/schema.ts');
+const Sch = await import('../src/db/schema.ts');
 const repo = await import('../src/db/repo.ts');
+const C = await import('../src/count.ts');
 const L = await import('../src/pdf/layout.ts');
 const F = await import('../src/pdf/fonts.ts');
 const W = await import('../src/pdf/pdf.ts');
+const SM = await import('../src/sample.ts');
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const H = 3_600_000;
-const T0 = new Date(2026, 10, 27, 9, 0).getTime();
+const T0 = new Date(2026, 11, 9, 9, 41).getTime();
 
 function nodeDb(file = ':memory:') {
   const sq = new DatabaseSync(file);
@@ -42,98 +43,202 @@ function nodeDb(file = ':memory:') {
   };
 }
 
-test('database: one migration, readings stored once per moment, bad samples dropped, read back in order', async () => {
+async function freshDb() {
   const db = nodeDb();
-  assert.equal(await S.migrate(db), 1);
-  assert.equal(S.MIGRATIONS.length, 1);
-  const added = await repo.addReadings(db, [
-    { t: T0 + H, hpa: 1012.5, source: 'background' },
-    { t: T0, hpa: 1013.1, source: 'open' },
-    { t: T0, hpa: 1013.9, source: 'open' },
-    { t: T0 + 2 * H, hpa: 0, source: 'open' },
-  ]);
-  assert.equal(added, 2);
-  assert.equal(await repo.addReadings(db, [{ t: T0 + H, hpa: 1012.5, source: 'background' }]), 0, 'a background reading handed over twice is stored once');
-  const rs = await repo.readingsSince(db, -Infinity);
-  assert.deepEqual(rs, [
-    { t: T0, hpa: 1013.1, source: 'open' },
-    { t: T0 + H, hpa: 1012.5, source: 'background' },
-  ]);
-  assert.equal((await repo.readingsSince(db, T0 + 1)).length, 1);
-  assert.equal(await repo.oldestReadingT(db), T0);
-  assert.equal((await repo.latestReading(db)).t, T0 + H);
-  assert.equal(await repo.countReadings(db), 2);
+  await Sch.migrate(db);
+  return db;
+}
+
+let n = 0;
+const newItem = (over = {}) => ({ id: `i${++n}`, name: 'Paper cups', qty: 10, unit: 'each', photo: null, code: null, location: '', category: '', cost: null, price: null, reorderAt: null, notes: '', sample: false, createdAt: T0, updatedAt: T0, ...over });
+
+test('database: one migration; an item saved with its start movement; an edit that changes the quantity is recorded as a correction', async () => {
+  const db = await freshDb();
+  assert.equal(Sch.MIGRATIONS.length, 1);
+  assert.equal((await db.get('PRAGMA user_version')).user_version, 1);
+  const it = await repo.saveItem(db, newItem({ name: '  Paper   cups ', qty: 12, code: ' 036000291452 ' }), T0);
+  assert.equal(it.name, 'Paper cups');
+  assert.equal(it.code, '036000291452');
+  let h = await repo.history(db, it.id);
+  assert.deepEqual(h.map((m) => [m.kind, m.delta, m.after]), [['start', 12, 12]]);
+  await repo.saveItem(db, { ...it, qty: 15 }, T0 + 1000);
+  h = await repo.history(db, it.id);
+  assert.deepEqual(h.map((m) => [m.kind, m.delta, m.after]), [['fix', 3, 15], ['start', 12, 12]]);
+  await repo.saveItem(db, { ...it, qty: 15, notes: 'x' }, T0 + 2000);
+  assert.equal((await repo.history(db, it.id)).length, 2, 'an edit that keeps the quantity adds no movement');
+  await assert.rejects(repo.saveItem(db, newItem({ name: '   ' }), T0));
 });
 
-test('database: notes saved, updated and removed; a note without a label is refused; settings in kv survive a reopen', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'baro-'));
-  const file = join(dir, 'b.db');
-  const db = nodeDb(file);
-  await S.migrate(db);
-  await repo.saveNote(db, { id: 'a', t: T0, label: '  Joint   pain ', hpa: 1009.2, changeHpa: -2.4, createdAt: T0 });
-  await repo.saveNote(db, { id: 'b', t: T0 + H, label: 'Fishing', hpa: null, changeHpa: null, createdAt: T0 + H });
-  await repo.saveNote(db, { id: 'a', t: T0, label: 'Joint pain, left knee', hpa: 1009.2, changeHpa: -2.4, createdAt: T0 });
-  await assert.rejects(repo.saveNote(db, { id: 'c', t: T0, label: '   ', hpa: null, changeHpa: null, createdAt: T0 }));
-  await repo.kvSet(db, 'prefs', '{"pressureUnit":"mmHg"}');
+test('database: stock in and out with a date and a reason, kept as history; out never past what is on hand', async () => {
+  const db = await freshDb();
+  const it = await repo.saveItem(db, newItem({ qty: 10, unit: 'box' }), T0);
+  const yesterday = T0 - 86_400_000;
+  const r1 = await repo.moveStock(db, { itemId: it.id, dir: 'in', amount: 24, t: yesterday, reason: 'Received', now: T0 });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.item.qty, 34);
+  const r2 = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 4, t: T0, reason: '', now: T0 });
+  assert.equal(r2.item.qty, 30);
+  const r3 = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 31, t: T0, reason: 'Sold', now: T0 });
+  assert.deepEqual(r3, { ok: false, why: 'Only 30 box on hand.' });
+  assert.equal((await repo.getItem(db, it.id)).qty, 30, 'a refused move changes nothing');
+  const h = await repo.history(db, it.id);
+  assert.deepEqual(h.map((m) => [m.kind, m.delta, m.reason, m.after]), [['out', -4, '', 30], ['in', 24, 'Received', 34], ['start', 10, '', 10]]);
+  assert.equal(h[1].t, yesterday, 'the date the person picked');
+  assert.equal((await repo.moveStock(db, { itemId: 'nope', dir: 'in', amount: 1, t: T0, reason: '', now: T0 })).ok, false);
+});
+
+test('database: find by code matches UPC-A and EAN-13 forms and typed SKUs', async () => {
+  const db = await freshDb();
+  const a = await repo.saveItem(db, newItem({ name: 'Gum', code: '036000291452' }), T0);
+  await repo.saveItem(db, newItem({ name: 'Tape', code: 'sku-9' }), T0);
+  assert.deepEqual((await repo.findByCode(db, '0036000291452')).map((i) => i.id), [a.id]);
+  assert.deepEqual((await repo.findByCode(db, 'SKU-9')).map((i) => i.name), ['Tape']);
+  assert.deepEqual(await repo.findByCode(db, '4006381333931'), []);
+  // The 12 digits the camera hands over for a UPC-A find it too.
+  assert.deepEqual((await repo.findByCode(db, '036000291452')).map((i) => i.id), [a.id]);
+  // Two items with one code are both found (the scan sheet asks which one).
+  await repo.saveItem(db, newItem({ name: 'Gum, mint', code: '0036000291452' }), T0);
+  assert.deepEqual((await repo.findByCode(db, '036000291452')).map((i) => i.name).sort(), ['Gum', 'Gum, mint']);
+});
+
+test('database: a count is started, entered, applied in one step, and kept as a dated record', async () => {
+  const db = await freshDb();
+  const cups = await repo.saveItem(db, newItem({ name: 'Cups', qty: 10, location: 'Back room', cost: 9 }), T0);
+  const lids = await repo.saveItem(db, newItem({ name: 'Lids', qty: 5, location: 'Back room' }), T0);
+  const pens = await repo.saveItem(db, newItem({ name: 'Pens', qty: 7, location: 'Front' }), T0);
+  const items = await repo.listItems(db);
+  const count = { id: 'c1', location: 'Back room', startedAt: T0, appliedAt: null, lines: C.startLines(items, 'Back room') };
+  await repo.saveCount(db, count);
+  assert.equal((await repo.openCount(db)).id, 'c1');
+  count.lines.find((l) => l.itemId === cups.id).counted = 8;
+  count.lines.find((l) => l.itemId === lids.id).counted = 6;
+  await repo.saveCount(db, count);
+  // Two sold while the count was open: the difference is against on hand at apply.
+  await repo.moveStock(db, { itemId: cups.id, dir: 'out', amount: 2, t: T0, reason: 'Sold', now: T0 });
+  const res = await repo.applyCount(db, 'c1', T0 + 60_000);
+  assert.deepEqual(res, { changed: 1, checked: 2 });
+  assert.equal((await repo.getItem(db, cups.id)).qty, 8);
+  assert.equal((await repo.getItem(db, lids.id)).qty, 6);
+  assert.equal((await repo.getItem(db, pens.id)).qty, 7, 'not in this count');
+  const lidsHistory = await repo.history(db, lids.id);
+  assert.deepEqual([lidsHistory[0].kind, lidsHistory[0].delta, lidsHistory[0].countId], ['count', 1, 'c1']);
+  const kept = await repo.getCount(db, 'c1');
+  assert.equal(kept.appliedAt, T0 + 60_000);
+  assert.deepEqual(kept.lines.map((l) => [l.name, l.expected, l.counted]), [['Cups', 8, 8], ['Lids', 5, 6]]);
+  assert.equal(await repo.openCount(db), null);
+  assert.equal(await repo.appliedCounts(db), 1);
+  assert.equal(await repo.applyCount(db, 'c1', T0), null, 'a record is applied once');
+  await repo.discardCount(db, 'c1');
+  assert.ok(await repo.getCount(db, 'c1'), 'a kept record is never thrown away by discard');
+});
+
+test('database: a deleted item leaves counts readable; samples come and go in one step; a reopened file keeps everything', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'inv-'));
+  const file = join(dir, 'inventory.db');
+  let db = nodeDb(file);
+  await Sch.migrate(db);
+  let k = 0;
+  const { items, moves } = SM.sampleItems(T0, () => `s${++k}`);
+  await repo.addItemsWithMoves(db, items, moves);
+  const mine = await repo.saveItem(db, newItem({ name: 'Mine' }), T0);
+  assert.equal(await repo.countItems(db), 11);
+  assert.equal(await repo.hasSamples(db), true);
+  await repo.kvSet(db, 'business', 'Corner Shop');
+  await repo.kvBump(db, 'pdfs');
   db.sq.close();
-  const again = nodeDb(file);
-  assert.equal(await S.migrate(again), 1, 'no migration runs twice');
-  const notes = await repo.listNotes(again);
-  assert.deepEqual(notes.map((n) => [n.id, n.label, n.changeHpa]), [['b', 'Fishing', null], ['a', 'Joint pain, left knee', -2.4]]);
-  await repo.removeNote(again, 'b');
-  assert.equal((await repo.listNotes(again)).length, 1);
-  assert.equal(await repo.kvGet(again, 'prefs'), '{"pressureUnit":"mmHg"}');
+  db = nodeDb(file);
+  await Sch.migrate(db);
+  assert.equal(await repo.kvGet(db, 'business'), 'Corner Shop');
+  assert.equal(await repo.kvBump(db, 'pdfs'), 2);
+  assert.equal(await repo.removeSamples(db), 10);
+  assert.deepEqual((await repo.listItems(db)).map((i) => i.id), [mine.id], 'only the person\'s own items stay');
+  await repo.deleteItem(db, mine.id);
+  assert.deepEqual(await repo.history(db, mine.id), []);
+  db.sq.close();
 });
 
-function fontBytes() {
+test('database: a database from a newer app version is refused, not damaged', async () => {
+  const db = nodeDb();
+  await db.exec('PRAGMA user_version = 99');
+  await assert.rejects(Sch.migrate(db), /newer version/);
+});
+
+// ---------- PDF ----------
+
+const fontBytes = () => {
   const out = {};
   for (const [k, f] of Object.entries(F.FONT_FILES)) out[k] = new Uint8Array(readFileSync(`${ROOT}assets/fonts/${f}`));
   return out;
+};
+
+function texts(pages) {
+  return pages.flatMap((p) => p.ops.filter((o) => o.k === 'text').map((o) => o.text));
 }
 
-test('PDF chart: one page, Letter or A4, gaps left empty, notes numbered, a real PDF that reads back', async () => {
+test('PDF: the stock list with the business name at the top and nothing of ours on it; pages numbered; a real PDF that reads back', async () => {
   const bytes = fontBytes();
   const m = F.makeMeasure(bytes);
-  const to = T0 + 24 * H;
-  const readings = [];
-  for (let t = T0; t < T0 + 8 * H; t += 5 * 60_000) readings.push({ t, hpa: 1016 - ((t - T0) / H) * 0.6, source: 'open' });
-  for (let t = T0 + 14 * H; t <= to; t += 3 * H) readings.push({ t, hpa: 1009 + Math.sin(t) * 0.3, source: 'background' });
-  const notes = [
-    { id: 'n1', t: T0 + 2 * H, label: 'Headache', hpa: 1014.8, changeHpa: -1.2, createdAt: 0 },
-    { id: 'n2', t: T0 + 15 * H, label: 'Fishing at the north pier with a very long label that will not fit', hpa: 1009.1, changeHpa: null, createdAt: 0 },
-  ];
-  for (const paper of ['letter', 'a4']) {
-    const page = L.layoutPage(m, { readings, notes, range: '24h', from: T0, to, unit: 'inHg', paper, locale: 'en-US' });
-    assert.equal(page.width, L.PAPER_SIZE[paper].width);
-    const texts = page.ops.filter((o) => o.k === 'text').map((o) => o.text);
-    assert.ok(texts.includes('Air pressure, last 24 hours'));
-    assert.ok(texts.includes('No readings while the app was closed.'));
-    assert.ok(texts.some((t) => t.startsWith('Headache')));
-    assert.ok(texts.some((t) => t.endsWith('...')), 'a long label is cut to fit');
-    assert.ok(page.ops.filter((o) => o.k === 'rect' && o.fill === L.PAGE_GAP).length >= 2, 'the gap is marked');
-    for (const o of page.ops) {
-      if (o.k === 'text') assert.ok(o.x >= 0 && o.x + m.width(o.text, o.font, o.size) <= page.width + 0.5, `text inside the page: ${o.text}`);
-    }
-    // No line crosses the gap between the morning readings and the first background one.
-    const X = (t) => 88 + ((t - T0) / (to - T0)) * (page.width - 44 - 88);
-    const lastMorning = readings.filter((r) => r.t < T0 + 8 * H).at(-1).t;
-    const lines = page.ops.filter((o) => o.k === 'line' && o.color === L.PAGE_LINE);
-    assert.ok(lines.length > 10);
-    assert.ok(!lines.some((l) => Math.min(l.x1, l.x2) < X(lastMorning) + 1 && Math.max(l.x1, l.x2) > X(T0 + 14 * H) - 1), 'no line drawn over the gap');
-    const pdf = await W.writePdf([page], bytes, { title: 'Air pressure', subject: 'Barometer readings' });
-    const back = await PDFDocument.load(pdf);
-    assert.equal(back.getPageCount(), 1);
-    assert.equal(back.getTitle(), 'Air pressure');
-  }
+  let k = 0;
+  const { items } = SM.sampleItems(T0, () => `p${++k}`);
+  const many = Array.from({ length: 60 }, (_, i) => ({ ...items[i % items.length], id: `m${i}`, name: `${items[i % items.length].name} ${i + 1}` }));
+  const input = { kind: 'stock', business: 'Corner Shop', items: many, showValue: true, currency: 'USD', locale: 'en-US', paper: 'letter', now: T0 };
+  const pages = L.layoutSheet(m, input);
+  assert.ok(pages.length >= 3, `${pages.length} pages for 60 items`);
+  const t = texts(pages);
+  assert.equal(t[0], 'Corner Shop', 'the business name first');
+  assert.ok(t.includes('Stock list'));
+  assert.ok(t.includes('Page 1 of ' + pages.length));
+  assert.ok(t.includes('Value'));
+  for (const s of t) assert.doesNotMatch(s, /Inventory|inventorytracker|bkdigitalleads|github|apple|\.com/i, s);
+  for (const p of pages) for (const o of p.ops) if (o.k === 'text') assert.ok(o.x >= 0 && o.x + m.width(o.text, o.font, o.size) <= p.width - 40 + 0.5, `inside the margin: ${o.text}`);
+  const pdf = await W.writePdf(pages, bytes, { title: 'Stock list', subject: 'Stock list', creator: 'Corner Shop' });
+  const doc = await PDFDocument.load(pdf, { updateMetadata: false });
+  assert.equal(doc.getPageCount(), pages.length);
+  assert.equal(doc.getCreator(), 'Corner Shop');
+  assert.equal(doc.getProducer(), 'Corner Shop');
+  assert.ok(!Buffer.from(pdf).toString('latin1').includes('pdf-lib'), 'no library name in the file either');
+  assert.deepEqual([doc.getPage(0).getWidth(), doc.getPage(0).getHeight()], [612, 792]);
+});
+
+test('PDF: with no business name nothing is printed in its place; free sheets carry no value columns; A4 outside North America', () => {
+  const m = F.makeMeasure(fontBytes());
+  let k = 0;
+  const { items } = SM.sampleItems(T0, () => `q${++k}`);
+  const pages = L.layoutSheet(m, { kind: 'stock', business: '  ', items, showValue: false, currency: 'USD', locale: 'en-US', paper: 'a4', now: T0 });
+  const t = texts(pages);
+  assert.equal(t[0], 'Stock list');
+  assert.ok(!t.includes('Value') && !t.includes('Cost'));
+  assert.ok(!t.some((s) => s.includes('$')), 'no money on a free sheet');
+  assert.equal(pages[0].width, 595.28);
   assert.equal(L.paperForRegion('US'), 'letter');
   assert.equal(L.paperForRegion('DE'), 'a4');
 });
 
-test('PDF chart: says nothing a forecast or a doctor would; an empty range still makes a page', () => {
+test('PDF: the low stock sheet and a count sheet', () => {
   const m = F.makeMeasure(fontBytes());
-  const page = L.layoutPage(m, { readings: [], notes: [], range: '7d', from: T0 - 7 * 24 * H, to: T0, unit: 'hPa', paper: 'letter', locale: 'en-US' });
-  const all = page.ops.filter((o) => o.k === 'text').map((o) => o.text).join(' ');
-  assert.match(all, /None in this range/);
-  assert.match(all, /No notes in this range/);
-  assert.doesNotMatch(all, /forecast|predict|storm|warning|migraine|treat|prevent|diagnos/i);
+  let k = 0;
+  const { items } = SM.sampleItems(T0, () => `r${++k}`);
+  const low = texts(L.layoutSheet(m, { kind: 'low', business: 'Corner Shop', items, showValue: false, currency: 'USD', locale: 'en-US', paper: 'letter', now: T0 }));
+  assert.ok(low.includes('Low stock'));
+  assert.ok(low.includes('3 items are at or under their reorder level.'));
+  assert.ok(low.includes('Order at least'));
+  const lines = C.startLines(items, '');
+  lines[0].counted = lines[0] ? 4 : 0;
+  lines[1].counted = 99;
+  const onHand = new Map(items.map((i) => [i.id, i.qty]));
+  const d = C.diffs(lines, onHand);
+  const count = texts(L.layoutSheet(m, { kind: 'count', business: '', count: { title: 'Count, all locations', at: T0, diffs: d }, showValue: true, currency: 'USD', locale: 'en-US', paper: 'letter', now: T0 }));
+  assert.ok(count.includes('Count, all locations'));
+  assert.ok(count.some((s) => /^Counted Dec 9, 2026\. 2 items checked, 2 differences/.test(s)), count.join(' | '));
+  assert.ok(count.includes('Difference'));
+  const empty = texts(L.layoutSheet(m, { kind: 'low', business: '', items: [], showValue: false, currency: 'USD', locale: 'en-US', paper: 'letter', now: T0 }));
+  assert.ok(empty.includes('Every item is above its reorder level.'));
+});
+
+test('PDF: a long name is cut with an ellipsis the font can draw; text the font lacks never breaks the sheet', () => {
+  const m = F.makeMeasure(fontBytes());
+  const s = L.fit(m, 'A very long item name '.repeat(10), 'regular', 10, 120);
+  assert.ok(s.endsWith(L.ELLIPSIS) && m.width(s, 'regular', 10) <= 120);
+  assert.equal(m.clean('…', 'regular'), '…', 'the font has the ellipsis');
+  assert.equal(m.clean('Boxes \u{1F4E6}', 'regular'), 'Boxes ?');
 });

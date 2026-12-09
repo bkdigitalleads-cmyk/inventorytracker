@@ -1,133 +1,135 @@
-# Barometer, App Store metadata (1.0.0)
+# Inventory, App Store metadata (1.0.0)
 
-Everything here is pasted into App Store Connect by Brian and Cowork. No em dashes anywhere, no brand names, no "Unlock", "Premium", "Seamless", "Effortless", "Welcome", "Let's" or exclamation marks. Never "storm warning", "forecast" or "predict", and nothing medical (no "prevents", "treats" or "predicts migraines"); health words appear only as note labels a person picks, and in the keyword fields.
+Everything here is pasted into App Store Connect by Brian and Cowork. No em dashes anywhere, no brand names, no "Unlock", "Premium", "Seamless", "Effortless", "Welcome", "Let's" or exclamation marks. No claim of point of sale, accounting, tax, or more than one user or device: the app is one person's stock list on one iPhone.
 
-App record: bundle id com.bwk.barometer, SKU barometer, ASC app id 6840171467 (eas.json `ascAppId`). RevenueCat public iOS key in app.json `extra.revenueCatApiKeyIos` (from Cowork, Nov 27, 2026). Expo project bkdeveloper123/barometer (projectId e34c37bf-76bb-4de5-a5da-1c98131c247e, app.json `extra.eas.projectId`).
+App record: bundle id com.bwk.inventorytracker, SKU inventorytracker, ASC app id 6844834962 (eas.json `ascAppId`, from App Store Connect, Dec 9, 2026). Still placeholders for Cowork to fill: the RevenueCat public iOS key (app.json `extra.revenueCatApiKeyIos`, `TODO_COWORK_REVENUECAT_IOS_KEY`) and the Expo project id (app.json `extra.eas.projectId`, `TODO_COWORK_EAS_PROJECT_ID`). Until the key is in, the app runs with purchases off.
 
-## Name (30/30)
-Barometer: Barometric Pressure
+## Name (29/30)
+Inventory Tracker: Management
 
-Home screen name and in-app name (app.json `name`): Barometer.
+Apple refused "Inventory Tracker & Management" as taken and accepted this one (Dec 9, 2026). Not "Inventory Tracker - Stock" or "Inventory Tracker for Business": both are already on the store. Home screen name and in-app name (app.json `name`): Inventory.
 
-## Subtitle (25/30)
-Altimeter, Elevation, hPa
+## Subtitle (28/30)
+Barcode Scanner, Stock Count
 
 ## Keywords, English (U.S.) (100/100)
-my,altitude,air,atmospheric,tracker,free,gauge,mbar,inhg,weather,fishing,headache,migraine,sinus,log
+business,small,shop,manager,list,item,product,supplies,retail,qr,sku,reorder,stocktake,warehouse,low
 
-Rule: no word from the name or the subtitle (barometer, barometric, pressure, altimeter, elevation, hpa), no repeats, no brand names. With the name and subtitle Apple can form: barometer, altimeter, altimeter free, elevation, my elevation, barometric pressure, air pressure, pressure tracker, pressure gauge, hpa, atmospheric pressure, barometer for fishing, headache tracker, migraine weather, pressure log.
+Rule: no word from the name or the subtitle (inventory, tracker, management, barcode, scanner, stock, count), no repeats, no brand names. Changed from the starting list: "app" is out (Apple already matches it, so it was a wasted 4 bytes), "store" and "stockroom" moved to other listings, and sku, reorder, stocktake and warehouse came in. With the name and subtitle Apple can form: inventory tracker, inventory management, inventory manager, inventory app, inventory list, inventory scanner, barcode inventory, barcode scanner, stock count, stock list, stocktake, small business inventory, shop inventory, product inventory, supplies inventory, retail inventory, warehouse inventory, low stock, reorder, sku, qr scanner, item tracker.
+
+The name follows Brian's keyword numbers (US searches a day): inventory about 650 (popularity 45), inventory tracker 590 (39), inventory management 250 (29), inventory scanner 180, barcode inventory 140, stock count 34. Inventory tracker and inventory management are the two strongest phrases after inventory itself, so both are in the name; stock count is weak, so it sits in the subtitle.
 
 ## Extra listings indexed for US search
-Apple also reads these nine localizations for searches in the US store. Each holds its own English name, subtitle and keyword field, and the English description and promotional text (the app's own text is in English); phrases form only inside one listing. As entered in App Store Connect (Nov 29, 2026; the Vietnamese subtitle changed Nov 30, see below). English (U.S.), above, is unchanged.
+Apple also reads these nine localizations for searches in the US store. Each holds its own English name, subtitle and keyword field, and the English description and promotional text (the app's own text is in English). Phrases form only inside one listing, so each listing leads with a different angle: a counter, shops, stocktake, reorder levels, parts and equipment, scanning, a stockroom, stock control, and sheets.
 
 | Listing | Name | Subtitle | Keywords |
 |---|---|---|---|
-| Spanish (Mexico) | Altimeter: My Elevation Now (27/30) | Altitude Meter & Barometer (26/30) | free,height,sea,level,above,feet,meters,hiking,trail,mountain,ski,climb,offline,pressure,hpa,mmhg (97/100) |
-| Arabic | Altimeter & Barometer Offline (29/30) | Elevation, Altitude, Pressure (29/30) | my,free,barometric,air,hpa,mbar,inhg,mmhg,hiking,ski,mountain,trail,sea,level,feet,meters,gauge (95/100) |
-| French | Elevation: My Altitude Meter (28/30) | Altimeter, Height, Sea Level (28/30) | free,barometer,barometric,pressure,hpa,hiking,mountain,ski,climb,trail,offline,feet,meters,current (98/100) |
-| Korean | Barometer & Altimeter: hPa (26/30) | Barometric Pressure, Elevation (30/30) | my,altitude,free,air,mbar,inhg,mmhg,psi,kpa,weather,gauge,sensor,offline,hiking,fishing,boat,dial (97/100) |
-| Portuguese (Brazil) | My Elevation: Altimeter App (27/30) | Altitude Above Sea Level, Feet (30/30) | free,barometer,pressure,barometric,hpa,meters,height,hiking,ski,mountain,trail,climb,offline,current (100/100) |
-| Russian | Pressure: Barometer hPa, inHg (29/30) | Barometric Trend, Chart, Alert (30/30) | air,atmospheric,altimeter,elevation,altitude,free,mbar,mmhg,weather,change,history,headache,migraine (100/100) |
-| Vietnamese | Altitude: Elevation Altimeter (29/30) | For Hiking, Skiing & Climbing (29/30) | my,free,barometer,pressure,barometric,hpa,sea,level,feet,meters,trail,trek,climb,offline,current (96/100) |
-| Chinese (Simplified) | Barometer: Air Pressure, hPa (28/30) | Altimeter & My Elevation Now (28/30) | free,barometric,altitude,atmospheric,mbar,inhg,mmhg,kpa,psi,gauge,dial,sensor,weather,fishing,sinus (99/100) |
-| Chinese (Traditional) | Elevation & Altimeter Offline (29/30) | Barometer, Pressure Trend, hPa (30/30) | my,altitude,free,barometric,air,atmospheric,sea,level,feet,meters,hiking,ski,alert,headache,joint (97/100) |
+| Spanish (Mexico) | Stock Counter: Inventory List (29/30) | Scan, Count, Reorder Supplies (29/30) | tracker,management,barcode,scanner,business,small,shop,store,warehouse,sku,qr,item,product,retail (97/100) |
+| Arabic | Inventory Manager for Shops (27/30) | Barcode, SKU & Stock Levels (27/30) | tracker,management,scanner,count,small,business,store,warehouse,stocktake,qr,item,product,supplies (98/100) |
+| French | Stocktake: Shelf Count Sheet (28/30) | Inventory Counts in Minutes (27/30) | tracker,management,barcode,scanner,stock,business,small,shop,warehouse,sku,qr,audit,pdf,csv,list (96/100) |
+| Korean | Stock Tracker: Inventory Log (28/30) | Reorder Levels, Low Items (25/30) | management,barcode,scanner,count,business,small,shop,store,warehouse,sku,qr,supplies,parts,retail (97/100) |
+| Portuguese (Brazil) | Parts & Supplies Inventory (26/30) | Equipment, Tools, Stockroom (27/30) | tracker,management,barcode,scanner,stock,count,business,small,shop,asset,sku,qr,item,list,warehouse (99/100) |
+| Russian | Inventory Scanner: SKU & QR (27/30) | Scan Barcodes, Find Any Item (28/30) | tracker,management,barcode,stock,count,business,small,shop,store,warehouse,product,supplies,list,upc (100/100) |
+| Vietnamese | Stockroom: Supplies Tracker (27/30) | Count, Restock, Share as PDF (28/30) | inventory,management,barcode,scanner,stock,business,small,shop,office,church,club,pantry,csv,list (97/100) |
+| Chinese (Simplified) | Inventory App: Stock Control (28/30) | Small Business Item Tracker (27/30) | management,barcode,scanner,count,shop,store,warehouse,sku,qr,supplies,product,retail,low,list (93/100) |
+| Chinese (Traditional) | Product Inventory Counter (25/30) | Stock Sheets as PDF or CSV (26/30) | tracker,management,barcode,scanner,count,business,small,shop,store,warehouse,sku,qr,supplies,item (97/100) |
 
-The names follow the ASOMobile check of Nov 29, 2026, US searches a day: altimeter free 701, elevation 575, barometer 570, barometric pressure 463, altimeter 357, pressure 247, my elevation 200, hpa 135, altitude 104. Fishing barometer, sea level pressure, atmospheric pressure and pressure tracker were near zero, so no name or subtitle leads with them now.
+Every name and subtitle is at most 30 characters, every keyword field at most 100 bytes with no spaces, no listing repeats a word across its name, subtitle and keywords, and none uses the two names already taken (`npm test` checks all ten listings). Every phrase describes the app as it is: nothing says alerts, point of sale, accounting, sync, team or cloud.
 
-Every name and subtitle is at most 30 characters, every keyword field at most 100 bytes with no spaces, and no keyword repeats a word from its own listing's name or subtitle (`npm test` checks all ten listings). The Vietnamese subtitle was "Hiking, Ski & Mountain Height" until Nov 30, 2026; it could read as if the app tells how tall a mountain is, so Brian changed it to "For Hiking, Skiing & Climbing" (its name and keywords are unchanged). The Spanish (Mexico) listing replaces the 1.0.0 one ("Air Pressure Tracker, Gauge" and the trimmed keywords).
-
-## Promotional text (156/170)
-See the air pressure where you are, whether it is rising or falling, and your elevation without signal. A chart of the last day, week and month. No account.
+## Promotional text (165/170)
+Know what you have and what is running low. Count the shelves, fix every number in one step, and hand over a clean stock sheet. No account, nothing leaves the phone.
 
 ## Description
-The air pressure where you are, right now. Your iPhone already has a pressure sensor; Barometer shows it on a clear dial, tells you whether it is rising or falling, and keeps a record you can look back on.
+See what you have, know what is running low, and count the shelves in minutes. Inventory is a stock list for a small business: a shop, a market stall, a food truck, a salon, a club or church storeroom.
 
 WHAT YOU GET
-• The air pressure where you are, right now, from your iPhone's own sensor
-• Whether it is rising, steady or falling, with the change over the last three hours
-• Your elevation and how far you have climbed, without signal
-• A chart of the last day, week and month, with gaps left as gaps
-• A heads-up on a big change: an alert when the pressure rises or falls by the amount you choose
-• Works offline; nothing leaves the phone
+• See what you have: every item, how many, where it lives, and what it cost
+• Know what is running low: set a reorder level and the item lands on the low stock list, with how many to order
+• Count the shelves and fix the numbers in one step: walk a room, type or scan what is there, see each difference, apply them all at once
+• Scan a barcode to find anything: EAN, UPC, Code 128 and QR, or type the code
+• Hand over a stock sheet: a clean PDF with your business name at the top, or a spreadsheet (CSV)
+• Nothing leaves the phone: no account, no cloud, works offline
 
-THE GAUGE
-• One large number and a dial that would look right on a boat or a wall
-• A second hand on the reading three hours ago, like a classic barometer
-• hPa, mbar, inHg, mmHg, kPa or psi
-• What the sensor reads, or adjusted to sea level with your elevation; the screen always says which
+YOUR ITEMS
+• Name, quantity and unit, a photo, a barcode or SKU, a place, a category, cost, price, a reorder level and notes
+• Big plus and minus keys, made for one hand at arm's length
+• Search by name, code or place, and sort by name, quantity, low first, place or recently changed
 
-THE ALTIMETER
-• Elevation in feet or meters, from your location once or from pressure alone
-• Tap Reset at the bottom of the stairs or the start of a trail and see the climb or drop since
-• Location is asked only here, only while you use the app, and stays on the phone
+STOCK IN AND OUT
+• Add what came in and take out what was sold, used, damaged or lost, with the day and a reason if you like
+• Every change is kept in the item's history
 
-HISTORY AND NOTES
-• A reading every five minutes while the app is open, and one each time iOS lets the app check in the background
-• Charts for 3 hours, 24 hours, 7 days and 30 days
-• Tag a moment, like Headache, Joint pain, Fishing, Hike or your own label, and it sits on the chart with the pressure and trend
-• Export a one-page PDF chart for a doctor or a trip log, and a CSV of every reading and note
+COUNTS
+• Count one place or everything
+• The app shows what it expects next to what you count, and marks each difference
+• Apply sets every counted item at once and keeps the count as a dated record you can share later
 
-HOW BACKGROUND READINGS WORK
-iOS decides when the app may check in the background, often a few times a day. Gaps are normal and show as gaps. Swiping the app away, Low Power Mode or turning off Background App Refresh stops the background checks, and the change alert can come late.
+SCANNING
+• Scan to find an item, to stock it in or out, or to add it with its code
+• In a count, each scan adds one
+• No camera? Type the number under the barcode and everything works the same
+
+STOCK SHEETS
+• The stock list, the low stock list or any count, as PDF or CSV
+• Your business name at the top and nothing else of ours on the page
 
 PRIVATE
-• No account, no sign-in, no cloud
-• Readings, notes and your elevation stay on your iPhone
+• No account, no sign-in, no cloud, no sync
+• Items, counts and photos stay on your iPhone
+• The camera is used only to read barcodes and take item photos
 
-Barometer shows what your iPhone's pressure sensor reads. It is a gauge and a record, not a weather service.
+Inventory keeps a list of what you have. It is not a point of sale, accounting or tax tool, and it is made for one person on one iPhone.
 
-BAROMETER PRO
-Free forever: the live barometer, the altimeter, every unit and the last 24 hours of history. Pro adds the 7 and 30 day charts, change alerts, notes on the chart, PDF and CSV export, sea level from a typed elevation, and the dial styles: weekly with a free trial for new subscribers, yearly, or lifetime with one payment.
+INVENTORY PRO
+Free forever: up to 25 items, stock in and out, the low stock list, scanning, search, your first count and your first PDF. Pro adds unlimited items, every count after the first, PDF after the first and every CSV, the value of your stock at cost, and Face ID lock: yearly, weekly, or lifetime with one payment. New subscribers may get a free trial; the App Store shows it before you pay.
 
 Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Privacy Policy: https://bkdigitalleads-cmyk.github.io/barometer/privacy.html
+Privacy Policy: https://bkdigitalleads-cmyk.github.io/inventorytracker/privacy.html
 
 ## What's New (1.0.0)
-First version. The air pressure from your iPhone's own sensor on a clear dial, rising or falling, your elevation without signal, and a chart of the last day.
+First version. Your stock list with the low items at the top, stock in and out, barcode scanning, counts that fix every number in one step, and stock sheets as PDF or CSV.
 
 ## Category
-Primary: Weather. Secondary: Utilities.
+Primary: Business. Secondary: Productivity.
 
 ## Age rating
 4+. Every content question is None.
 
 ## App Privacy (nutrition label)
-Purchases (Purchase History), used for App Functionality, not linked to the user's identity, not used for tracking. RevenueCat keeps the purchase history under an anonymous app user id to confirm Pro. Nothing else is collected: readings, notes and the elevation stay in SQLite on the device. No account, no analytics, no network calls of the app's own. The privacy page says exactly this.
+Purchases (Purchase History), used for App Functionality, not linked to the user's identity, not used for tracking. RevenueCat keeps the purchase history under an anonymous app user id to confirm Pro. Nothing else is collected: items, movements, counts, settings and photos stay on the device (SQLite and the app's documents folder). No account, no analytics, no network calls of the app's own. The privacy page says exactly this.
 
-Permissions: Motion & Fitness (the pressure sensor, asked when the first onboarding screen starts it); notifications (the change alert and the trial reminder, asked on the onboarding notifications screen); location while using the app (only on the Altimeter tab, only on tapping Use my location). No camera, microphone, contacts, photos or background location. Background modes: fetch and processing (Background App Refresh), for one pressure reading per run.
+Permissions: camera (asked the first time Scan is tapped, or Take photo on an item; text: "Inventory uses the camera only to read barcodes and take item photos. Nothing leaves your iPhone."); Face ID (only when the person turns on Face ID lock, a Pro feature); notifications (only on the onboarding reminder screen, when a free trial is on offer, for the one reminder before it ends). No location, microphone, contacts, photo library access (Choose photo uses the system picker, which needs no permission) or background modes.
 
 ## Pricing and RevenueCat
-- Subscription group "Barometer Pro".
-- `baro_pro_weekly`: auto-renewing weekly, with a free trial (introductory offer). RevenueCat package `$rc_weekly`. Listed first and preselected on both paywalls.
-- `baro_pro_yearly`: auto-renewing yearly. RevenueCat package `$rc_annual`.
-- `baro_pro_lifetime`: non-consumable, one time. RevenueCat package `$rc_lifetime`.
+- Subscription group "Inventory Pro".
+- `inv_pro_yearly`: auto-renewing yearly. RevenueCat package `$rc_annual`. Listed first and preselected on both upgrade screens.
+- `inv_pro_weekly`: auto-renewing weekly. RevenueCat package `$rc_weekly`.
+- `inv_pro_lifetime`: non-consumable, one time. RevenueCat package `$rc_lifetime`.
 - RevenueCat: entitlement `pro` (attach all three products), offering `default` with the three packages.
-- Prices (set in App Store Connect): $2.99 a week with a 3 day free trial, $9.99 a year, $19.99 once. Prices and trial text in the app always come from StoreKit through RevenueCat; the design renders and the purchase review screenshot show these prices, with the trial length the design shows.
+- Prices and any free trial are set in App Store Connect (the products exist, Dec 9, 2026). The app shows only what StoreKit returns through RevenueCat. The design renders use made-up prices ($29.99 a year with 7 days free, $4.99 a week, $49.99 once) to show the layout.
 
 ## App Review contact and support
-- Support URL: https://bkdigitalleads-cmyk.github.io/barometer/support.html
-- Marketing URL: https://bkdigitalleads-cmyk.github.io/barometer/
-- Privacy Policy URL: https://bkdigitalleads-cmyk.github.io/barometer/privacy.html
-- Contact email: bkdigitalleads@gmail.com. Settings in the app has "Email support", which opens Mail with the subject "Barometer support".
+- Support URL: https://bkdigitalleads-cmyk.github.io/inventorytracker/support.html
+- Marketing URL: https://bkdigitalleads-cmyk.github.io/inventorytracker/
+- Privacy Policy URL: https://bkdigitalleads-cmyk.github.io/inventorytracker/privacy.html
+- Contact email: bkdigitalleads@gmail.com. Settings in the app has "Email support", which opens Mail with the subject "Inventory support".
 
 ## App Review note (paste into ASC, Notes)
-Barometer reads the iPhone's built-in pressure sensor (CMAltimeter, through Motion & Fitness) and shows the reading, whether it rose or fell over three hours, the elevation, and a chart of stored readings. It shows what the sensor reads; it is not a weather service and makes no health claims. There is no account, sign-in or server, and the app makes no network calls of its own (RevenueCat confirms purchases). Readings and notes are stored in SQLite on the device and leave it only when the user shares or prints a PDF or CSV.
+Inventory is a stock list for a small business on one iPhone: items with quantities, stock in and out with a history, a low stock list, counts that apply every difference in one step, barcode scanning, and stock sheets as PDF or CSV. There is no account, sign-in, server or sync, and the app makes no network calls of its own (RevenueCat confirms purchases). Everything is stored in SQLite and the app's documents folder on the device and leaves it only when the user shares or prints a PDF or CSV.
 
-Free: the live barometer, the altimeter, all units, sea level pressure from the device's location, and the last 24 hours of history (the 3 hour and 24 hour charts), plus one note. Pro adds the 7 and 30 day charts, the pressure change alert, notes on the chart, PDF and CSV export, sea level from a typed elevation, and two more dial styles. The in-app paywall opens on a locked chart range (7D or 30D in History), on turning on the alert, on a second note, on export, on a typed elevation, on a dial style, and from Settings. Restore purchases is on both paywalls and in Settings.
+Free: up to 25 items, stock in and out, the low stock list, scanning, search, the first count and the first PDF. Pro: unlimited items, every count after the first, PDF after the first and all CSV, the value at cost, and Face ID lock. The upgrade screen opens on adding item 26, on a second PDF or any CSV, on starting a second count, on the value at cost, on Face ID lock, and from Settings (Inventory Pro). Restore purchases is on every upgrade screen and in Settings. Every upgrade screen has a close button (X, top right); on the one after onboarding it appears after 3 seconds, and closing it shows a short sheet ("Inventory is free to use.") with Add your first item and Try it with sample items.
 
-First launch: three short screens (the first one starts the sensor, so iOS asks for Motion & Fitness access), then a notifications screen with Allow notifications and Not now, then, if the Apple ID can still get the free trial, two screens about the trial and its reminder, then the paywall. Its close button (X, top right) appears after 3 seconds; closing it shows a short sheet ("The barometer is free.") and the app opens on the gauge.
+How to test without typing: after onboarding, close the upgrade screen and tap Try it with sample items (also in Settings, Sample items). Ten made-up items appear, three of them at or under their reorder level. Then: Stock tab, tap Coffee beans, Stock in, Add 10; the history shows it. Low tab shows the three low items. Count tab, Start a count, Everything, type numbers, Review, Apply count; the count is kept under Counts kept. Stock tab, share icon, Share PDF (the first PDF is free; a second opens the upgrade screen). Scan: the orange key in the tab bar asks for the camera; if it is refused, the same screen lets you type a code (try 4006381333931, the sample gel pens), and everything else in the app works without the camera. Sample items leave in one step: Settings, Remove the sample items.
 
-Why each permission: Motion & Fitness is how iOS gives apps the pressure sensor. Notifications are used only for the change alert the user turns on and one reminder before a free trial ends. Location (when in use only) is asked only on the Altimeter tab when the user taps Use my location, to get a starting elevation once; it is never used in the background and never leaves the device; the app works with it denied.
+Why each permission: the camera reads barcodes and takes item photos, nothing else; Face ID only when the user turns on Face ID lock; notifications only for one reminder the day before a free trial ends, asked on the onboarding reminder screen.
 
-Background readings: the app registers a BGAppRefreshTask (com.bwk.barometer.refresh) and a BGProcessingTask (com.bwk.barometer.processing). When iOS runs either, the app takes one reading from the pressure sensor, stores it on the device, checks the user's alert setting, and asks for the next run. It does no networking and no location. The app says in plain words that iOS decides when this happens and that the alert can be late.
-
-How to test: open the app; the gauge shows the reading. Settings, Pressure unit, try inHg. Altimeter tab: tap Reset here, walk up a flight of stairs, see the climb; tap Use my location for a starting elevation. History: 3H and 24H show stored readings; 7D opens the paywall. Tap the tag on the gauge, pick Headache, Save note; it appears on the chart. History, bell: turn the alert on (opens the paywall on a free account). History, share icon: Export, Share PDF or Share CSV.
+This app is a separate product from our home inventory app. It is built for a business stockroom, with its own data model and features that app does not have: reorder levels and the low stock list, stock in and out with reasons and a history, counts with differences applied in one step, cost and value at cost, barcode lookup, and business stock sheets as PDF and CSV. It shares no code paths for data, no screens and no listing text with it.
 
 ## Screenshots (6.9 inch at 1320x2868 and 6.3 inch at 1206x2622, six each)
-Made: store/screenshots/69-1.png to 69-6.png (6.9 inch) and 63-1.png to 63-6.png (6.3 inch), PNG, RGB with no alpha, sRGB profile, by `node store/screenshots.js` from the 4x screen renders in store/screens/ (build 2 screens: hatched gaps, units from Settings). A caption at the top in Archivo Tab on the fog background, a short teal rule, the screen under it with rounded corners; no device frames, no weather symbols, no emoji. US units (inHg, feet); sample readings are made up. The purchase review screenshot, the in-app paywall alone, is store/screenshots/paywall-review.png at exactly 1179x2556 (393x852 points at 3x), opened from Settings, with $2.99 a week (3 days free, then $2.99 a week, No payment now), $9.99 a year and $19.99 once.
-1. "Air Pressure, Right Now": the gauge with the dial, the large reading in inHg, the trend and sea level from location (store/screens/1-gauge.png)
-2. "Rising or Falling at a Glance": the 24 hour chart with the gaps hatched and the notes numbered (2-chart.png)
-3. "Your Elevation Without Signal": the altimeter in feet with the climb since reset (3-altimeter.png)
-4. "A Heads-Up on a Big Change": the change alert setting with the example notification (4-alert.png)
-5. "Notes on the Chart": the chart with numbered notes and the list with the pressure and trend at each (5-notes.png)
-6. "PDF and CSV Export": the one-page PDF chart with Share PDF and Print (6-export.png)
+Plan, from the design renders in docs/design/after (393x852 points; the store set is rendered again at the store sizes once Brian picks the icon and the prices are set). A short caption at the top, the screen under it with rounded corners, no device frames, no emoji, sample items only.
+1. "Know What You Have": the stock list with the totals and the low items at the top (after/01-stock-list)
+2. "Count the Shelves in Minutes": count mode with two differences marked (after/07-count-mode)
+3. "Scan to Find Anything": the scanner with a box label in the frame, and the Found sheet (after/05-scanner, after/06-scan-found)
+4. "See What Is Running Low": the low stock list with how many to order (after/10-low-stock)
+5. "Hand Over a Clean Stock Sheet": the share screen with the PDF stock list and the business name at the top (after/11-pdf-sheet)
+6. "Every Change, Kept": an item with its big quantity, plus and minus, and its history (after/02-item-history)

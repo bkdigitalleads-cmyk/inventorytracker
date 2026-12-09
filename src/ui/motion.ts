@@ -6,9 +6,11 @@ import * as Haptics from 'expo-haptics';
  */
 export const MODAL_ANIMATION = 'fade' as const;
 
-/** A note saved, a file out: a soft confirmation. */
+/** Saved, applied, a file out: a soft confirmation. */
 export const savedHaptic = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-/** Picking an option. */
+/** Picking an option, a plus or a minus. */
 export const tick = () => Haptics.selectionAsync().catch(() => {});
-/** The altimeter's reset point set. */
-export const setHaptic = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+/** A barcode read. */
+export const scanHaptic = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+/** Something refused (taking out more than is on hand). */
+export const nopeHaptic = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
