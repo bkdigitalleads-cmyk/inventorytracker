@@ -41,6 +41,15 @@ test('plans: Yearly first and preselected on both upgrade screens, then Weekly, 
   assert.deepEqual(O.planOrder(false), ['ANNUAL', 'WEEKLY', 'LIFETIME']);
   assert.equal(O.preselect(['LIFETIME', 'WEEKLY', 'ANNUAL'], false), 'ANNUAL');
   assert.equal(O.preselect(['LIFETIME', 'WEEKLY'], true), 'WEEKLY');
+  // After the trial screen, the onboarding upgrade screen opens on the plan whose trial was offered.
+  const intro = read('src/screens/Intro.tsx');
+  assert.match(intro, /trialPlanOf\(\{ ANNUAL: canTry\(annual\), WEEKLY: canTry\(weekly\) \}\)/);
+  assert.match(intro, /onDone\(offer\.plan\)/);
+  assert.match(intro, /else onDone\(null\)/);
+  const app = read('App.tsx');
+  assert.match(app, /setTrialPlan\(plan\);\s*openOnboardingPaywall\(\);/);
+  assert.match(app, /<PaywallModal privacyUrl=\{PRIVACY_URL\} onboarding trialPlan=\{trialPlan\} \/>/);
+  assert.match(read('src/screens/Paywall.tsx'), /preselect\(pkgs\.map\(\(p\) => p\.packageType\), onboarding, trialPlan\)/);
   const d = O.disclosureText({ yearly: '$29.99', yearlyTrial: '7 days free' });
   assert.match(d, /Yearly \$29\.99\/year .*7 days free/);
   assert.match(O.disclosureText({}), /weekly or yearly auto-renewing subscription, or a one-time lifetime purchase/);
@@ -208,6 +217,14 @@ test('review safety: no brand names; point of sale, accounting, tax and more tha
   }
 });
 
+test('units on screen come from qtyWithUnit or unitFor (plurals); the count record says Same for no difference', () => {
+  for (const f of ['src/screens/StockList.tsx', 'src/screens/Intro.tsx', 'src/screens/ItemScreen.tsx', 'src/screens/MoveSheet.tsx', 'src/screens/CountMode.tsx', 'src/screens/CountRecord.tsx', 'src/screens/ScanResult.tsx'])
+    assert.doesNotMatch(read(f), />\{(item|i|one|d\.line|item\.line)\.unit\}<|\} \$\{(item|i|d\.line)\.unit\}|`\$\{item\.unit\} on hand`/, f);
+  const rec = read('src/screens/CountRecord.tsx');
+  assert.match(rec, /d === 0 \? \(\s*<Text style=\{\[type\.strong, \{ color: theme\.inkSoft \}\]\}>Same<\/Text>/);
+  assert.doesNotMatch(rec, /: '0'\}/);
+});
+
 test('the words the brief asks for', () => {
   assert.match(read('src/screens/StockList.tsx'), /Add your first item to start counting\./);
   assert.match(read('src/screens/Export.tsx'), /'Saved as PDF\.'/);
@@ -310,7 +327,7 @@ const pngSize = (f) => {
 };
 
 test('design: every brief screen rendered at 393x852 points (2x), light and dark; three icon options, none picked', () => {
-  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '11-pdf-sheet', '12-paywall-in-app', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '18-paywall-onboarding', '19-scanner-camera-off'];
+  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [`${n}-A-yearly-7-days-free`, `${n}-B-yearly-no-trial`])];
   for (const n of need)
     for (const s of ['light', 'dark']) {
       const f = `${ROOT}docs/design/after/${n}-${s}.png`;

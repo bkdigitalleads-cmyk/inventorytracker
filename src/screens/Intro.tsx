@@ -5,10 +5,10 @@ import { useTheme, radius, space, Theme, type } from '../theme';
 import { getOffering } from '../purchases';
 import { getTrialEligibleIds, trialLabel } from '../trial';
 import { requestReminderPermission } from '../reminder';
-import { trialLength } from '../offer';
+import { trialLength, trialPlanOf, type PlanType } from '../offer';
 import { useData } from '../data';
 import { sampleItems } from '../sample';
-import { formatQty, isLow, lowItems } from '../stock';
+import { formatQty, isLow, lowItems, qtyWithUnit } from '../stock';
 import { pageKit, sheetPages } from '../pageAssets';
 import type { Page as SheetPage } from '../pdf/layout';
 import Icon from '../ui/Icon';
@@ -34,23 +34,26 @@ const PAGES: { title: string; line: string; show: 'list' | 'count' | 'sheet' }[]
 interface TrialOffer {
   length: string;
   then: string;
+  /** The plan whose trial this is; the upgrade screen after it opens on that plan. */
+  plan: PlanType;
 }
 
 let offerPromise: Promise<TrialOffer | null> | null = null;
 
-/** The trial of the plan preselected on the upgrade screen (Yearly), or of Weekly when only Weekly has one. */
+/** The Yearly trial, or the Weekly one when only Weekly has a trial this Apple ID can get (offer.ts `trialPlanOf`). */
 async function loadTrialOffer(): Promise<TrialOffer | null> {
   const off = await getOffering();
-  const pkgs = [off?.annual, off?.weekly].filter((p): p is NonNullable<typeof p> => !!p);
+  const annual = off?.annual ?? null;
+  const weekly = off?.weekly ?? null;
+  const pkgs = [annual, weekly].filter((p): p is NonNullable<typeof p> => !!p);
   if (pkgs.length === 0) return null;
   const eligible = await getTrialEligibleIds(pkgs);
-  for (const pkg of pkgs) {
-    if (!trialLabel(pkg, eligible)) continue;
-    const length = trialLength(pkg.product.introPrice);
-    if (!length) continue;
-    return { length, then: `${pkg.product.priceString} a ${pkg.packageType === 'ANNUAL' ? 'year' : 'week'}` };
-  }
-  return null;
+  const canTry = (pkg: typeof annual) => !!pkg && !!trialLabel(pkg, eligible) && !!trialLength(pkg.product.introPrice);
+  const plan = trialPlanOf({ ANNUAL: canTry(annual), WEEKLY: canTry(weekly) });
+  const pkg = plan === 'ANNUAL' ? annual : plan === 'WEEKLY' ? weekly : null;
+  const length = pkg ? trialLength(pkg.product.introPrice) : null;
+  if (!plan || !pkg || !length) return null;
+  return { length, then: `${pkg.product.priceString} a ${plan === 'ANNUAL' ? 'year' : 'week'}`, plan };
 }
 
 /** Starts the eligibility check early; it is ready long before the trial screen. */
@@ -85,7 +88,7 @@ function ListShow({ theme }: { theme: Theme }) {
   return (
     <Bin theme={theme} style={{ alignSelf: 'stretch' }}>
       {rows.map((i, n) => (
-        <View key={i.id} style={[styles.showRow, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]} accessible accessibilityLabel={`${i.name}, ${formatQty(i.qty, loc)} ${i.unit}${isLow(i) ? ', low' : ''}`}>
+        <View key={i.id} style={[styles.showRow, n > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]} accessible accessibilityLabel={`${i.name}, ${qtyWithUnit(i.qty, i.unit, loc)}${isLow(i) ? ', low' : ''}`}>
           <View style={{ flex: 1 }}>
             <Text style={[type.strong, { color: theme.ink }]} numberOfLines={1}>
               {i.name}
@@ -162,7 +165,8 @@ function SheetShow({ width }: { width: number }) {
 }
 
 /** The trial and reminder screens. Calls onDone right away when no trial is on offer. */
-export function TrialSteps({ onDone }: { onDone: () => void }) {
+/** The trial and reminder screens; onDone gets the plan whose trial was offered, or null when there was none. */
+export function TrialSteps({ onDone }: { onDone: (trialPlan: PlanType | null) => void }) {
   const theme = useTheme();
   const [offer, setOffer] = useState<TrialOffer | null | undefined>(undefined);
   const [step, setStep] = useState<'trial' | 'remind'>('trial');
@@ -173,7 +177,7 @@ export function TrialSteps({ onDone }: { onDone: () => void }) {
     trialOffer().then((o) => {
       if (!live) return;
       if (o) setOffer(o);
-      else onDone();
+      else onDone(null);
     });
     return () => {
       live = false;
@@ -220,7 +224,7 @@ export function TrialSteps({ onDone }: { onDone: () => void }) {
         setWaiting(true);
         await requestReminderPermission();
         setWaiting(false);
-        onDone();
+        onDone(offer.plan);
       }}
     />
   );

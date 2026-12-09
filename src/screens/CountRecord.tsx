@@ -5,7 +5,7 @@ import { useData } from '../data';
 import { useApp } from '../state';
 import { canSeeValue } from '../gates';
 import { countTitle, diffs, summarize } from '../count';
-import { formatQty } from '../stock';
+import { formatQty, qtyWithUnit } from '../stock';
 import { formatMoney } from '../money';
 import { formatDate, formatTime } from '../format';
 import { Bar, Bin, Go, Hint } from '../ui/Shelf';
@@ -68,10 +68,14 @@ export default function CountRecord({ id, onBack, onExport }: { id: string; onBa
                   {item.line.name}
                 </Text>
                 <Text style={[type.small, { color: theme.inkSoft }]}>
-                  Was {formatQty(item.onHand ?? 0, loc)}, counted {formatQty(item.line.counted ?? 0, loc)} {item.line.unit}
+                  Was {formatQty(item.onHand ?? 0, loc)}, counted {qtyWithUnit(item.line.counted ?? 0, item.line.unit, loc)}
                 </Text>
               </View>
-              <Text style={[type.figure, { color: d === 0 ? theme.inkFaint : theme.ink }]}>{d > 0 ? `+${formatQty(d, loc)}` : d < 0 ? `−${formatQty(-d, loc)}` : '0'}</Text>
+              {d === 0 ? (
+                <Text style={[type.strong, { color: theme.inkSoft }]}>Same</Text>
+              ) : (
+                <Text style={[type.figure, { color: theme.ink }]}>{d > 0 ? `+${formatQty(d, loc)}` : `−${formatQty(-d, loc)}`}</Text>
+              )}
             </Bin>
           );
         }}

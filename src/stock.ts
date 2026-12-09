@@ -97,10 +97,24 @@ export function formatQty(n: number, locale = 'en-US'): string {
   }
 }
 
-/** "12 each" reads oddly; "12" alone, "3 boxes" is not attempted: the unit as typed after the number. */
+/** The built-in units that read as a plural after any count but 1. each, kg, g, lb, oz, l, ml, m and ft stay as they are. */
+export const UNIT_PLURALS: Readonly<Record<string, string>> = { bag: 'bags', box: 'boxes', case: 'cases', pack: 'packs', pair: 'pairs', roll: 'rolls', bottle: 'bottles' };
+
+/**
+ * The unit as shown after a count: "1 bag", "6 bags", "0 bags", "1.5 bags".
+ * Only the built-in units change; a unit the person typed is shown as typed.
+ * The PDF and CSV Unit columns keep the stored, singular unit.
+ */
+export function unitFor(n: number, unit: string): string {
+  const u = unit.trim();
+  const plural = Object.prototype.hasOwnProperty.call(UNIT_PLURALS, u) ? UNIT_PLURALS[u] : null;
+  return plural && roundQty(n) !== 1 ? plural : u;
+}
+
+/** "12" for each (as "12 each" reads oddly), "6 bags", "1 bag", "2 kg", a typed unit as typed. */
 export function qtyWithUnit(n: number, unit: string, locale = 'en-US'): string {
   const u = unit.trim();
-  return !u || u === 'each' ? formatQty(n, locale) : `${formatQty(n, locale)} ${u}`;
+  return !u || u === 'each' ? formatQty(n, locale) : `${formatQty(n, locale)} ${unitFor(n, u)}`;
 }
 
 export type MoveResult = { ok: true; after: number; delta: number } | { ok: false; why: string };

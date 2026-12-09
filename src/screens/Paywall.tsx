@@ -49,7 +49,7 @@ const FEATURES: { icon: IconName; title: string; sub: string }[] = [
  * outside the scroll area. Prices and trial lengths come from StoreKit.
  * Restore on both.
  */
-export default function PaywallModal({ privacyUrl, onboarding = false }: { privacyUrl: string; onboarding?: boolean }) {
+export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan = null }: { privacyUrl: string; onboarding?: boolean; trialPlan?: PlanType | null }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -83,12 +83,12 @@ export default function PaywallModal({ privacyUrl, onboarding = false }: { priva
       setOffering(off);
       setTrialEligible(await getTrialEligibleIds(off?.availablePackages ?? []));
       const pkgs = (off?.availablePackages ?? []).filter((p) => planTypeOf(p.packageType) != null);
-      const pick = preselect(pkgs.map((p) => p.packageType), onboarding);
+      const pick = preselect(pkgs.map((p) => p.packageType), onboarding, trialPlan);
       setSelected(pkgs.find((p) => p.packageType === pick) ?? null);
       setLoading(false);
       setTimeout(() => scrollRef.current?.flashScrollIndicators(), 500);
     })();
-  }, [visible, onboarding]);
+  }, [visible, onboarding, trialPlan]);
 
   const close = () => {
     if (canClose && work !== 'busy') hidePaywall();

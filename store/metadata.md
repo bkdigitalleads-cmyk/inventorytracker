@@ -102,11 +102,11 @@ Permissions: camera (asked the first time Scan is tapped, or Take photo on an it
 
 ## Pricing and RevenueCat
 - Subscription group "Inventory Pro".
-- `inv_pro_yearly`: auto-renewing yearly. RevenueCat package `$rc_annual`. Listed first and preselected on both upgrade screens.
+- `inv_pro_yearly`: auto-renewing yearly. RevenueCat package `$rc_annual`. Listed first on both upgrade screens and preselected, except on the onboarding one right after a trial screen that offered the Weekly trial (then Weekly is preselected).
 - `inv_pro_weekly`: auto-renewing weekly. RevenueCat package `$rc_weekly`.
 - `inv_pro_lifetime`: non-consumable, one time. RevenueCat package `$rc_lifetime`.
 - RevenueCat: entitlement `pro` (attach all three products), offering `default` with the three packages.
-- Prices and any free trial are set in App Store Connect (the products exist, Dec 9, 2026). The app shows only what StoreKit returns through RevenueCat. The design renders use made-up prices ($29.99 a year with 7 days free, $4.99 a week, $49.99 once) to show the layout.
+- Prices and any free trial are set in App Store Connect (the products exist, Dec 9, 2026). The app shows only what StoreKit returns through RevenueCat. As set (Dec 9, 2026): Yearly $39.99, Weekly $6.99 with 3 days free, Lifetime $79.99, and no trial on Yearly. The renders use these prices, and show the trial screen and both upgrade screens with and without 7 days free on Yearly (docs/design/after, A and B) for Brian to pick. When only Weekly has a trial, the trial screen offers it and the upgrade screen after it opens on Weekly, so Continue starts that trial; the in-app upgrade screen always opens on Yearly.
 
 ## App Review contact and support
 - Support URL: https://bkdigitalleads-cmyk.github.io/inventorytracker/support.html

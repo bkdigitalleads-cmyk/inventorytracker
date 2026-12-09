@@ -24,28 +24,28 @@ Nothing here is Barometer's or the home inventory app's: no fog background, no t
 - **Count**: progress ("5 of 10 counted, 2 differences."), To count, All and Differences, a row per item with what is on hand, the counted field between minus and plus, Same, and the difference as a black tag; Review lists only the differences and Apply count sets them in one step; the kept count reads like a receipt.
 - **Low**: the low items emptiest first, "150 of 200", "Order 51+", and Share the low stock list.
 - **Share**: the sheet (stock list or low stock), the business name, the first page as it prints, Share PDF, Print and Share CSV.
-- **Upgrade screen** (Attendance Tracker's layout): headline and features scroll; the plans (Yearly first and preselected, then Weekly, then Lifetime), Continue, "No payment now" and the legal lines are pinned below. The close button is top right (after 3 seconds on the onboarding one).
+- **Upgrade screen** (Attendance Tracker's layout): headline and features scroll; the plans (Yearly first, then Weekly, then Lifetime; Yearly preselected, or the plan whose trial the trial screen just offered), Continue, "No payment now" and the legal lines are pinned below. The close button is top right (after 3 seconds on the onboarding one).
 - **Settings**: business name, Share a stock sheet, Face ID lock, sample items, Pro and Restore, help, About with the version (seven taps open the test tools in test builds only).
 - **Onboarding**: Know what you have; Count the shelves in minutes; Hand over a clean stock sheet (the real PDF page drawn from the sample items); then the trial and reminder screens when a trial is on offer; then the upgrade screen.
 
 ## Renders
 
-`after/` holds the screens the brief asks for, 393x852 points at 2x, light and dark, from a throwaway web copy of the app (not in the repo): the real App.tsx, screens, kit and PDF layout on react-native-web, with SQLite swapped for sql.js running the real src/db/repo.ts and migrations, seeded with the ten sample items from src/sample.ts; a stand-in camera (a drawn box label with the EAN-13 from the scan test sheet, handed over as iOS does); a stubbed store with made-up prices ($29.99 a year with 7 days free, $4.99 a week, $49.99 once; real prices come from StoreKit); a drawn status bar; the clock pinned to Tuesday, Dec 8, 2026, 9:41 AM in New York. Each scene is reached by tapping through the app as a person would. Haptics, Dynamic Type, VoiceOver, the iOS switch, the keyboard and the share and print sheets are not visible in them.
+`after/` holds the screens the brief asks for, 393x852 points at 2x, light and dark, from a throwaway web copy of the app (not in the repo): the real App.tsx, screens, kit and PDF layout on react-native-web, with SQLite swapped for sql.js running the real src/db/repo.ts and migrations, seeded with the ten sample items from src/sample.ts; a stand-in camera (a drawn box label with the EAN-13 from the scan test sheet, handed over as iOS does); a stubbed store with the real App Store prices ($39.99 a year, $6.99 a week with 3 days free, $79.99 once; on the phone they come from StoreKit) in two store states, A with 7 days free on Yearly too and B with no trial on Yearly (the store as it is on Dec 9; every scene not named for a state is B); a drawn status bar; the clock pinned to Tuesday, Dec 8, 2026, 9:41 AM in New York. Each scene is reached by tapping through the app as a person would. Haptics, Dynamic Type, VoiceOver, the iOS switch, the keyboard and the share and print sheets are not visible in them.
 
 1. `01-stock-list`: the stock list on the free plan, low items first (sorted Low first), value at cost locked
 2. `02-item-history`: Coffee beans, 6 bags, with plus and minus, details and the start of the history
-3. `03-stock-in`: Stock in, 10 bags, "6 bag on hand now, 16 bag after."
+3. `03-stock-in`: Stock in, 10 bags, "6 bags on hand now, 16 bags after."
 4. `04-stock-out`: Stock out, 40 paper cups, reason Used
 5. `05-scanner`: the scanner with a box label in the frame
 6. `06-scan-found`: the Found sheet after the scan: Gel pens, black, 24 on hand
 7. `07-count-mode`: a count of everything with two differences (Gel pens 2 short, Oat milk 1 over)
 8. `08-count-review`: Review with the two differences and Apply count
-9. `09-count-record`: the kept count after Apply
+9. `09-count-record`: the kept count after Apply; rows with no difference say Same
 10. `10-low-stock`: the low stock list with how many to order
 11. `11-pdf-sheet`: Share, with the PDF stock list and the business name at the top; the first PDF is free
-12. `12-paywall-in-app`: the in-app upgrade screen opened by the locked value at cost
+12. `12-paywall-in-app-A-yearly-7-days-free` and `12-paywall-in-app-B-yearly-no-trial`: the in-app upgrade screen opened by the locked value at cost, Yearly selected, in the two store states
 13. `13-settings`: Settings on the free plan
-14. `14` to `16`: the three onboarding screens; `17-trial`: the trial screen; `18-paywall-onboarding`: the onboarding upgrade screen, close button showing
+14. `14` to `16`: the three onboarding screens; `17-trial-A-yearly-7-days-free` (Try Pro free for 7 days, then $39.99 a year) and `17-trial-B-yearly-no-trial` (Try Pro free for 3 days, then $6.99 a week): the trial screen; `18-paywall-onboarding-A-yearly-7-days-free` (Yearly selected) and `18-paywall-onboarding-B-yearly-no-trial` (Weekly selected, the trial just offered): the onboarding upgrade screen after Try it free, close button showing. Brian picks A or B from these.
 15. `19-scanner-camera-off`: the Scan screen with camera access refused: type a code
 16. `20-empty`: the empty list; `21-stock-list-pro`: the stock list with Pro (value at cost $270.80)
 

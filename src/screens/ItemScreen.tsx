@@ -7,7 +7,7 @@ import { canSeeValue } from '../gates';
 import { formatMoment } from '../format';
 import { formatMoney } from '../money';
 import { codeLabel } from '../barcode';
-import { formatQty, isLow, moveTitle, qtyWithUnit, shortBy, type Movement } from '../stock';
+import { formatQty, isLow, moveTitle, qtyWithUnit, shortBy, unitFor, type Movement } from '../stock';
 import { photoUri } from '../photos';
 import { Bar, Bin, Bump, Hint, Key, Label, Line, LowTag, Plain } from '../ui/Shelf';
 import MoveSheet from './MoveSheet';
@@ -68,7 +68,7 @@ export default function ItemScreen({ id, onBack, onEdit, startMove }: { id: stri
                 {formatQty(item.qty, loc)}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
-                <Text style={[type.small, { color: theme.inkSoft }]}>{item.unit === 'each' ? 'on hand' : `${item.unit} on hand`}</Text>
+                <Text style={[type.small, { color: theme.inkSoft }]}>{item.unit === 'each' ? 'on hand' : `${unitFor(item.qty, item.unit)} on hand`}</Text>
                 {low ? <LowTag theme={theme} small /> : null}
               </View>
             </View>
@@ -121,7 +121,7 @@ export default function ItemScreen({ id, onBack, onEdit, startMove }: { id: stri
 
 function HistoryLine({ theme, m, first, unit, locale }: { theme: Theme; m: Movement; first: boolean; unit: string; locale: string }) {
   return (
-    <View style={[styles.hist, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]} accessible accessibilityLabel={`${moveTitle(m, unit, locale)}, ${formatMoment(m.t, Date.now(), locale)}, ${formatQty(m.after, locale)} after`}>
+    <View style={[styles.hist, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.rule }]} accessible accessibilityLabel={`${moveTitle(m, unit, locale)}, ${formatMoment(m.t, Date.now(), locale)}, ${qtyWithUnit(m.after, unit, locale)} after`}>
       <View style={{ flex: 1 }}>
         <Text style={[type.strong, { color: theme.ink }]}>{moveTitle(m, unit, locale)}</Text>
         <Text style={[type.small, { color: theme.inkSoft }]}>{formatMoment(m.t, Date.now(), locale)}</Text>

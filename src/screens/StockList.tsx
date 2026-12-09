@@ -4,7 +4,7 @@ import { useTheme, space, type, Theme } from '../theme';
 import { useData } from '../data';
 import { useApp } from '../state';
 import { canSeeValue, itemsLeftLine } from '../gates';
-import { formatQty, isLow, lowLine, totals, type Item } from '../stock';
+import { formatQty, isLow, lowLine, qtyWithUnit, totals, unitFor, type Item } from '../stock';
 import { formatMoney } from '../money';
 import { searchItems, SORTS, type SortId } from '../search';
 import Icon from '../ui/Icon';
@@ -114,7 +114,7 @@ export function ItemRow({ theme, item, first, last, locale, onPress, right }: { 
       style={[styles.row, { backgroundColor: theme.card, borderColor: theme.edge }, first && styles.rowFirst, last && styles.rowLast, !first && { borderTopWidth: 0 }]}
       pressedStyle={{ backgroundColor: theme.pressed }}
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${formatQty(item.qty, locale)} ${item.unit}${low ? ', low stock' : ''}${sub ? `, ${sub}` : ''}`}
+      accessibilityLabel={`${item.name}, ${qtyWithUnit(item.qty, item.unit, locale)}${low ? ', low stock' : ''}${sub ? `, ${sub}` : ''}`}
     >
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.strong, { color: theme.ink }]} numberOfLines={2}>
@@ -130,7 +130,7 @@ export function ItemRow({ theme, item, first, last, locale, onPress, right }: { 
         <View style={styles.qty}>
           {low ? <LowTag theme={theme} small /> : null}
           <Text style={[type.figure, { color: theme.ink }]}>{formatQty(item.qty, locale)}</Text>
-          <Text style={[type.small, { color: theme.inkSoft, fontSize: 13 }]}>{item.unit}</Text>
+          <Text style={[type.small, { color: theme.inkSoft, fontSize: 13 }]}>{unitFor(item.qty, item.unit)}</Text>
         </View>
       )}
     </Press>

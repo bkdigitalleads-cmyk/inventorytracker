@@ -5,7 +5,7 @@ import { useData } from '../data';
 import { useApp } from '../state';
 import { canSeeValue } from '../gates';
 import { countTitle, diffs, nudge, progressLine, summarize, type LineDiff } from '../count';
-import { formatQty, parseQty } from '../stock';
+import { formatQty, parseQty, qtyWithUnit } from '../stock';
 import { formatMoney } from '../money';
 import Icon from '../ui/Icon';
 import { Bar, Bin, Choice, Go, Hint, Key, Plain, Press, Sheet, type Work } from '../ui/Shelf';
@@ -160,7 +160,7 @@ function CountRow({ theme, d, locale, onSet }: { theme: Theme; d: LineDiff; loca
             {d.line.name}
           </Text>
           <Text style={[type.small, { color: theme.inkSoft }]} numberOfLines={1}>
-            {d.onHand == null ? 'Deleted from your list' : `On hand ${formatQty(d.onHand, locale)} ${d.line.unit}`}
+            {d.onHand == null ? 'Deleted from your list' : `On hand ${qtyWithUnit(d.onHand, d.line.unit, locale)}`}
             {d.line.location ? `  ·  ${d.line.location}` : ''}
           </Text>
         </View>

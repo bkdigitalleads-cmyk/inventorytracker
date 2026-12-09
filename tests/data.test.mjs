@@ -79,7 +79,7 @@ test('database: stock in and out with a date and a reason, kept as history; out 
   const r2 = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 4, t: T0, reason: '', now: T0 });
   assert.equal(r2.item.qty, 30);
   const r3 = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 31, t: T0, reason: 'Sold', now: T0 });
-  assert.deepEqual(r3, { ok: false, why: 'Only 30 box on hand.' });
+  assert.deepEqual(r3, { ok: false, why: 'Only 30 boxes on hand.' });
   assert.equal((await repo.getItem(db, it.id)).qty, 30, 'a refused move changes nothing');
   const h = await repo.history(db, it.id);
   assert.deepEqual(h.map((m) => [m.kind, m.delta, m.reason, m.after]), [['out', -4, '', 30], ['in', 24, 'Received', 34], ['start', 10, '', 10]]);

@@ -27,6 +27,7 @@ import Export, { type ExportWhat } from './src/screens/Export';
 import Settings from './src/screens/Settings';
 import PaywallModal from './src/screens/Paywall';
 import Intro, { TrialSteps } from './src/screens/Intro';
+import type { PlanType } from './src/offer';
 import Tabs, { type Tab } from './src/ui/Tabs';
 import { Go, Hint, NoticeContext, Plain, Sheet, Toast, WhyContext } from './src/ui/Shelf';
 import { nopeHaptic } from './src/ui/motion';
@@ -55,6 +56,8 @@ function Shell() {
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   // New installs: three screens, the trial and reminder screens, then the upgrade screen.
   const [step, setStep] = useState<'intro' | 'trial'>('intro');
+  // The plan whose trial the trial screen offered: the upgrade screen after it opens on that plan.
+  const [trialPlan, setTrialPlan] = useState<PlanType | null>(null);
   // After the onboarding upgrade screen is closed with the X: the small "free" sheet.
   const [claim, setClaim] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
@@ -172,8 +175,17 @@ function Shell() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
         <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-        {step === 'intro' ? <Intro onDone={() => setStep('trial')} /> : <TrialSteps onDone={openOnboardingPaywall} />}
-        <PaywallModal privacyUrl={PRIVACY_URL} onboarding />
+        {step === 'intro' ? (
+          <Intro onDone={() => setStep('trial')} />
+        ) : (
+          <TrialSteps
+            onDone={(plan) => {
+              setTrialPlan(plan);
+              openOnboardingPaywall();
+            }}
+          />
+        )}
+        <PaywallModal privacyUrl={PRIVACY_URL} onboarding trialPlan={trialPlan} />
       </View>
     );
   }

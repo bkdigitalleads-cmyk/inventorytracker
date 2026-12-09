@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme, space, type } from '../theme';
 import { useData } from '../data';
 import { formatShortDate, formatWeekday } from '../format';
-import { formatQty, IN_REASONS, OUT_REASONS, parseQty, planMove, qtyWithUnit, type Item } from '../stock';
+import { formatQty, IN_REASONS, OUT_REASONS, parseQty, planMove, qtyWithUnit, unitFor, type Item } from '../stock';
 import { Bump, Choice, Entry, Go, Hint, Label, Sheet, type Work } from '../ui/Shelf';
 import { nopeHaptic, savedHaptic } from '../ui/motion';
 
@@ -83,7 +83,7 @@ export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item |
             accessibilityLabel={`How many to ${dir === 'in' ? 'add' : 'take out'}`}
             style={[type.giant, styles.amount, { color: theme.ink, borderColor: theme.edge, backgroundColor: theme.card }]}
           />
-          <Text style={[type.small, { color: theme.inkSoft }]}>{item.unit}</Text>
+          <Text style={[type.small, { color: theme.inkSoft }]}>{unitFor(amount ?? 0, item.unit)}</Text>
         </Bump>
         <Hint theme={theme} style={{ textAlign: 'center' }}>
           {plan.ok ? `${qtyWithUnit(item.qty, item.unit, loc)} on hand now, ${qtyWithUnit(plan.after, item.unit, loc)} after.` : plan.why}

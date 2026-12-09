@@ -87,7 +87,7 @@ test('stock in and out: in adds, out takes away, both need an amount above 0', (
 });
 
 test('stock out: never more than is on hand, and the reason says how many there are', () => {
-  assert.deepEqual(S.planMove(4, 'out', 5, 'box'), { ok: false, why: 'Only 4 box on hand.' });
+  assert.deepEqual(S.planMove(4, 'out', 5, 'box'), { ok: false, why: 'Only 4 boxes on hand.' });
   assert.deepEqual(S.planMove(4, 'out', 5, 'each'), { ok: false, why: 'Only 4 on hand.' });
   assert.deepEqual(S.planMove(0, 'out', 1), { ok: false, why: 'None on hand to take out.' });
   assert.equal(S.planMove(S.MAX_QTY, 'in', 1).ok, false);
@@ -103,8 +103,47 @@ test('quantities: typed in either decimal style, three decimals at most', () => 
   assert.equal(S.parseQty(''), null);
   assert.equal(S.parseQty('abc'), null);
   assert.equal(S.formatQty(1200.5), '1,200.5');
-  assert.equal(S.qtyWithUnit(3, 'box'), '3 box');
+  assert.equal(S.qtyWithUnit(3, 'box'), '3 boxes');
   assert.equal(S.qtyWithUnit(3, 'each'), '3');
+});
+
+test('units: the built-in units read as plurals after any count but 1; measures, each and typed units stay as they are', () => {
+  const plurals = { bag: 'bags', box: 'boxes', case: 'cases', pack: 'packs', pair: 'pairs', roll: 'rolls', bottle: 'bottles' };
+  assert.deepEqual({ ...S.UNIT_PLURALS }, plurals);
+  for (const [one, many] of Object.entries(plurals)) {
+    assert.ok(S.UNITS.includes(one), one);
+    assert.equal(S.qtyWithUnit(1, one), `1 ${one}`);
+    assert.equal(S.qtyWithUnit(6, one), `6 ${many}`);
+    assert.equal(S.qtyWithUnit(0, one), `0 ${many}`);
+    assert.equal(S.qtyWithUnit(1.5, one), `1.5 ${many}`);
+    assert.equal(S.qtyWithUnit(1200, one), `1,200 ${many}`);
+    assert.equal(S.unitFor(1, one), one);
+    assert.equal(S.unitFor(2, one), many);
+  }
+  assert.equal(S.qtyWithUnit(1.0001, 'bag'), '1 bag', 'what rounds to 1 reads as 1');
+  for (const u of ['kg', 'g', 'lb', 'oz', 'l', 'ml', 'm', 'ft']) {
+    assert.equal(S.qtyWithUnit(6, u), `6 ${u}`);
+    assert.equal(S.unitFor(6, u), u);
+  }
+  assert.equal(S.unitFor(6, 'each'), 'each');
+  assert.equal(S.qtyWithUnit(6, 'each'), '6');
+  // Typed by the person: shown as typed, never guessed at.
+  for (const u of ['crate', 'Box', 'tub', 'sleeves', 'dozen']) assert.equal(S.qtyWithUnit(6, u), `6 ${u}`);
+  // The lines the brief names.
+  assert.equal(`${S.qtyWithUnit(6, 'bag')} on hand now, ${S.qtyWithUnit(16, 'bag')} after.`, '6 bags on hand now, 16 bags after.');
+  assert.equal(`On hand ${S.qtyWithUnit(6, 'bag')}`, 'On hand 6 bags');
+  assert.deepEqual(S.planMove(4, 'out', 5, 'box'), { ok: false, why: 'Only 4 boxes on hand.' });
+  assert.deepEqual(S.planMove(1, 'out', 5, 'box'), { ok: false, why: 'Only 1 box on hand.' });
+  assert.equal(S.moveTitle({ delta: 10, kind: 'start', reason: '', after: 10 }, 'roll'), 'Started with 10 rolls');
+  assert.equal(S.moveTitle({ delta: 1, kind: 'start', reason: '', after: 1 }, 'roll'), 'Started with 1 roll');
+});
+
+test('units: the PDF and CSV Unit columns keep the stored, singular unit', () => {
+  const rows = [item({ name: 'Flour', qty: 6, unit: 'bag', reorderAt: 8 }), item({ name: 'Cups', qty: 3, unit: 'box' })];
+  for (const csv of [V.stockCsv(rows), V.lowCsv(rows)]) {
+    assert.match(csv, /,bag,/);
+    assert.doesNotMatch(csv, /bags|boxes/);
+  }
 });
 
 test('history: each movement reads as a ledger line', () => {
@@ -112,7 +151,7 @@ test('history: each movement reads as a ledger line', () => {
   assert.equal(S.moveTitle({ delta: -3, kind: 'out', reason: 'Sold', after: 19 }), '−3 Sold');
   assert.equal(S.moveTitle({ delta: -3, kind: 'out', reason: '', after: 19 }), '−3 Out');
   assert.equal(S.moveTitle({ delta: -2, kind: 'count', reason: '', after: 17 }), 'Count −2');
-  assert.equal(S.moveTitle({ delta: 10, kind: 'start', reason: '', after: 10 }, 'box'), 'Started with 10 box');
+  assert.equal(S.moveTitle({ delta: 10, kind: 'start', reason: '', after: 10 }, 'box'), 'Started with 10 boxes');
   assert.equal(S.moveTitle({ delta: 1, kind: 'fix', reason: '', after: 11 }), 'Corrected +1');
 });
 
@@ -344,6 +383,19 @@ test('plans: Yearly first and preselected, then Weekly, then Lifetime; the discl
   assert.deepEqual(O.planOrder(false), ['ANNUAL', 'WEEKLY', 'LIFETIME']);
   assert.equal(O.preselect(['LIFETIME', 'WEEKLY', 'ANNUAL'], false), 'ANNUAL');
   assert.equal(O.preselect(['LIFETIME', 'WEEKLY'], true), 'WEEKLY', 'without Yearly, Weekly leads');
+  // The two store states. A: Yearly 7 days free and Weekly 3 days free. B: Weekly 3 days free only (the store today).
+  const all = ['ANNUAL', 'WEEKLY', 'LIFETIME'];
+  const a = O.trialPlanOf({ ANNUAL: true, WEEKLY: true });
+  assert.equal(a, 'ANNUAL', 'A: the trial screen offers the Yearly trial');
+  assert.equal(O.preselect(all, true, a), 'ANNUAL', 'A: the upgrade screen after it opens on Yearly, as before');
+  const b = O.trialPlanOf({ ANNUAL: false, WEEKLY: true });
+  assert.equal(b, 'WEEKLY', 'B: the trial screen offers the Weekly trial');
+  assert.equal(O.preselect(all, true, b), 'WEEKLY', 'B: the upgrade screen after it opens on Weekly, so Continue starts that trial');
+  assert.equal(O.trialPlanOf({ ANNUAL: false, WEEKLY: false }), null, 'no trial this Apple ID can get: no trial screen');
+  assert.equal(O.preselect(all, true, null), 'ANNUAL', 'no trial screen: Yearly');
+  assert.equal(O.preselect(all, false, 'WEEKLY'), 'ANNUAL', 'the in-app upgrade screen always opens on Yearly');
+  assert.equal(O.preselect(['ANNUAL', 'LIFETIME'], true, 'WEEKLY'), 'ANNUAL', 'a plan the store did not return is never picked');
+  for (const t of [a, b, null]) assert.deepEqual(O.planOrder(true), ['ANNUAL', 'WEEKLY', 'LIFETIME'], `order unchanged with ${t}`);
   const d = O.disclosureText({ weekly: '$4.99', yearly: '$29.99', lifetime: '$49.99', trial: null, yearlyTrial: '3 days free' });
   assert.match(d, /^Yearly \$29\.99\/year .*3 days free/);
   assert.match(d, /Weekly \$4\.99\/week is an auto-renewing subscription billed once a week until cancelled\./);

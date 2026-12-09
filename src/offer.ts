@@ -8,7 +8,8 @@
  * ($rc_annual), weekly ($rc_weekly) and lifetime ($rc_lifetime, a one-time
  * non-consumable). One change from Barometer: the order is Attendance
  * Tracker's live one, Yearly first and preselected on both paywalls, then
- * Weekly, then Lifetime. trialLength, trialLabelFrom, trialReminderAt and
+ * Weekly, then Lifetime (the onboarding screen preselects the plan whose
+ * trial the trial screen just offered). trialLength, trialLabelFrom, trialReminderAt and
  * yearlySavingPct are unchanged.
  */
 
@@ -63,8 +64,24 @@ export function planOrder(_onboarding: boolean): PlanType[] {
   return ['ANNUAL', 'WEEKLY', 'LIFETIME'];
 }
 
-/** The preselected plan among those the store returned. */
-export function preselect(available: string[], onboarding: boolean): PlanType | null {
+/**
+ * The plan the onboarding trial screen offers: Yearly when this Apple ID
+ * can try it, else Weekly when it can, else none (no trial screen).
+ */
+export function trialPlanOf(canTry: Partial<Record<PlanType, boolean>>): PlanType | null {
+  if (canTry.ANNUAL) return 'ANNUAL';
+  if (canTry.WEEKLY) return 'WEEKLY';
+  return null;
+}
+
+/**
+ * The preselected plan among those the store returned: Yearly, in the
+ * plan order. On the onboarding upgrade screen right after a trial screen,
+ * the plan whose trial was just offered, so Continue starts that trial
+ * (with no trial on Yearly, that is Weekly). The order never changes.
+ */
+export function preselect(available: string[], onboarding: boolean, trialShown: PlanType | null = null): PlanType | null {
+  if (onboarding && trialShown && available.includes(trialShown)) return trialShown;
   for (const t of planOrder(onboarding)) if (available.includes(t)) return t;
   return null;
 }
