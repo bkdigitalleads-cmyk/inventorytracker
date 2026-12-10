@@ -2,7 +2,7 @@
 
 Everything here is pasted into App Store Connect by Brian and Cowork. No em dashes anywhere, no brand names, no "Unlock", "Premium", "Seamless", "Effortless", "Welcome", "Let's" or exclamation marks. No claim of point of sale, accounting, tax, or more than one user or device: the app is one person's stock list on one iPhone.
 
-App record: bundle id com.bwk.inventorytracker, SKU inventorytracker, ASC app id 6844834962 (eas.json `ascAppId`, from App Store Connect, Dec 9, 2026). Still placeholders for Cowork to fill: the RevenueCat public iOS key (app.json `extra.revenueCatApiKeyIos`, `TODO_COWORK_REVENUECAT_IOS_KEY`) and the Expo project id (app.json `extra.eas.projectId`, `TODO_COWORK_EAS_PROJECT_ID`). Until the key is in, the app runs with purchases off.
+App record: bundle id com.bwk.inventorytracker, SKU inventorytracker, ASC app id 6844834962 (eas.json `ascAppId`, from App Store Connect, Dec 9, 2026). The RevenueCat public iOS key (app.json `extra.revenueCatApiKeyIos`, starts with `appl_`) and the Expo project id (app.json `extra.eas.projectId`, project bkdeveloper123/inventorytracker) are in, from Cowork, Dec 10, 2026.
 
 ## Name (29/30)
 Inventory Tracker: Management

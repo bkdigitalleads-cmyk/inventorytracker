@@ -167,16 +167,34 @@ test('app.json: identity, iPhone only, the camera and Face ID texts only, push e
   for (const p of ['app.json', 'src/**', 'assets/**']) assert.ok(deploy.includes(`'${p}'`));
 });
 
-test('placeholders: exactly the two Cowork fills, clearly marked, in app.json; none anywhere else in code', () => {
+test('setup values from Cowork are in app.json; no placeholder is left anywhere in the repo', () => {
   const app = JSON.parse(read('app.json')).expo;
-  assert.equal(app.extra.revenueCatApiKeyIos, 'TODO_COWORK_REVENUECAT_IOS_KEY');
-  assert.equal(app.extra.eas.projectId, 'TODO_COWORK_EAS_PROJECT_ID');
-  assert.equal((read('app.json').match(/TODO_COWORK/g) ?? []).length, 2);
-  const mark = /TODO_COWORK/;
-  for (const f of ['eas.json', 'package.json', 'App.tsx', 'index.ts'].map((x) => `${ROOT}${x}`).concat(walk(`${ROOT}src`, ['.ts', '.tsx']), walk(`${ROOT}plugins`, ['.js']), walk(`${ROOT}docs`, ['.html', '.xml', '.txt'])))
-    assert.doesNotMatch(readFileSync(f, 'utf8'), mark, f);
-  // Said in the notes for Cowork.
-  for (const f of ['store/metadata.md', 'NOTES.md', 'CLAUDE.md']) assert.match(read(f), /TODO_COWORK_REVENUECAT_IOS_KEY[\s\S]*TODO_COWORK_EAS_PROJECT_ID|TODO_COWORK_EAS_PROJECT_ID[\s\S]*TODO_COWORK_REVENUECAT_IOS_KEY/, f);
+  assert.equal(app.extra.revenueCatApiKeyIos, 'appl_tKpXVeMymAGlhuCErgNwlGubTRn');
+  assert.match(app.extra.revenueCatApiKeyIos, /^appl_[A-Za-z0-9]+$/, 'the public iOS SDK key, so purchases turn on');
+  assert.equal(app.extra.eas.projectId, '7e69930e-1569-4234-ac7c-d190bb42cddf');
+  assert.equal(app.owner, 'bkdeveloper123');
+  assert.equal(app.slug, 'inventorytracker');
+  // The marker is built here so this file does not carry it.
+  const mark = new RegExp(['TODO', 'COWORK'].join('_'));
+  const files = walk(ROOT.replace(/\/$/, ''), ['.ts', '.tsx', '.js', '.cjs', '.mjs', '.json', '.md', '.html', '.css', '.xml', '.txt', '.yml', '.yaml', '.py']);
+  assert.ok(files.length > 50, `${files.length} text files looked at`);
+  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), mark, f);
+});
+
+test('RevenueCat as set up: entitlement pro, the Current offering (default), and the three packages by type', () => {
+  const p = read('src/purchases.ts');
+  assert.match(p, /export const ENTITLEMENT_ID = 'pro';/);
+  assert.match(p, /info\.entitlements\.active\[ENTITLEMENT_ID\]/);
+  assert.match(p, /return offerings\.current \?\? null;/);
+  assert.equal(O.planTypeOf('ANNUAL'), 'ANNUAL');
+  assert.equal(O.planTypeOf('WEEKLY'), 'WEEKLY');
+  assert.equal(O.planTypeOf('LIFETIME'), 'LIFETIME');
+  assert.equal(O.planTypeOf('MONTHLY'), null, 'no other package is shown');
+  assert.match(read('src/screens/Paywall.tsx'), /planTypeOf\(p\.packageType\) != null/);
+  assert.match(read('src/screens/Intro.tsx'), /off\?\.annual[\s\S]*off\?\.weekly/);
+  const m = read('store/metadata.md');
+  for (const [pkg, product] of [['$rc_annual', 'inv_pro_yearly'], ['$rc_weekly', 'inv_pro_weekly'], ['$rc_lifetime', 'inv_pro_lifetime']])
+    assert.match(m, new RegExp(`\`${product}\`[^\n]*\`\\${pkg}\``), `${product} is ${pkg}`);
 });
 
 test('products: ids, packages, entitlement and offering as briefed', () => {

@@ -70,9 +70,9 @@
       "./plugins/withoutPushEntitlement"
     ],
     "extra": {
-      "revenueCatApiKeyIos": "TODO_COWORK_REVENUECAT_IOS_KEY",
+      "revenueCatApiKeyIos": "appl_tKpXVeMymAGlhuCErgNwlGubTRn",
       "eas": {
-        "projectId": "TODO_COWORK_EAS_PROJECT_ID"
+        "projectId": "7e69930e-1569-4234-ac7c-d190bb42cddf"
       }
     },
     "owner": "bkdeveloper123"
