@@ -138,6 +138,18 @@ test('units: the built-in units read as plurals after any count but 1; measures,
   assert.equal(S.moveTitle({ delta: 1, kind: 'start', reason: '', after: 1 }, 'roll'), 'Started with 1 roll');
 });
 
+test('units: a cost or price is "each" only for each; otherwise per the unit, singular, a typed unit as typed', () => {
+  assert.equal(S.perUnit('each'), 'each');
+  assert.equal(S.perUnit(''), 'each');
+  assert.equal(S.perUnit('bag'), 'per bag');
+  assert.equal(S.perUnit('bottle'), 'per bottle');
+  for (const u of ['box', 'case', 'pack', 'pair', 'roll', 'kg', 'g', 'lb', 'oz', 'l', 'ml', 'm', 'ft']) assert.equal(S.perUnit(u), `per ${u}`);
+  assert.equal(S.perUnit(' crate '), 'per crate');
+  assert.equal(`${$.formatMoney(1850, 'USD', 'en-US')} ${S.perUnit('bag')}`, '$18.50 per bag');
+  assert.equal(`${$.formatMoney(400, 'USD', 'en-US')} ${S.perUnit('bottle')}`, '$4.00 per bottle');
+  assert.equal(`${$.formatMoney(150, 'USD', 'en-US')} ${S.perUnit('each')}`, '$1.50 each');
+});
+
 test('units: the PDF and CSV Unit columns keep the stored, singular unit', () => {
   const rows = [item({ name: 'Flour', qty: 6, unit: 'bag', reorderAt: 8 }), item({ name: 'Cups', qty: 3, unit: 'box' })];
   for (const csv of [V.stockCsv(rows), V.lowCsv(rows)]) {

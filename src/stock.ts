@@ -111,6 +111,12 @@ export function unitFor(n: number, unit: string): string {
   return plural && roundQty(n) !== 1 ? plural : u;
 }
 
+/** After a cost or price: "each" for each (or no unit), otherwise "per bag", "per kg", a typed unit as typed. */
+export function perUnit(unit: string): string {
+  const u = unit.trim();
+  return !u || u === 'each' ? 'each' : `per ${u}`;
+}
+
 /** "12" for each (as "12 each" reads oddly), "6 bags", "1 bag", "2 kg", a typed unit as typed. */
 export function qtyWithUnit(n: number, unit: string, locale = 'en-US'): string {
   const u = unit.trim();

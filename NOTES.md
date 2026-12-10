@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit: date, version/build, what changed and why, and how it was checked.
 
+- 2026-12-10: 1.0.0 build 1, Cowork's decisions on the "Noticed, not changed" list (same branch claude/inventory-1.0.0 and PR, not merged; nothing built with EAS, nothing spent; version and build number unchanged).
+  - Item screen: the cost and price lines follow the unit: "$18.50 per bag", "$4.00 per bottle", and "each" only when the unit is each (src/stock.ts `perUnit`, singular, a typed unit as typed). Render 02 re-rendered in light and dark (03 came out the same), and the website's item screenshot follows.
+  - Every other item on the list is decided: kept as it is for 1.0.0 (marked in the list below).
+  - Checked: `npx tsc --noEmit` clean; `npm test` 63 passing (new: `perUnit` for each, no unit, every built-in unit and a typed one, the three briefed lines, and the item screen using it for both lines with no fixed "each"). Looked at: render 02 in light and dark.
+
 - 2026-12-10: 1.0.0 build 1, the setup values from Cowork (same branch claude/inventory-1.0.0 and PR, not merged; nothing built with EAS, nothing spent; version and build number unchanged).
   - app.json `extra.revenueCatApiKeyIos` is the public RevenueCat iOS SDK key (starts with `appl_`, so purchases turn on in a real build) and `extra.eas.projectId` is 7e69930e-1569-4234-ac7c-d190bb42cddf (Expo project bkdeveloper123/inventorytracker; owner bkdeveloper123 and slug inventorytracker already matched). No placeholder is left anywhere in the repo; the old placeholder check now looks for one across every text file (app, plugins, docs, store, notes, tests, workflows).
   - RevenueCat, confirmed against the code: the app checks the entitlement `pro` (src/purchases.ts `ENTITLEMENT_ID`), reads the Current offering (`offerings.current`, so `default` must stay marked Current in RevenueCat), and finds the plans by package type: ANNUAL is $rc_annual (inv_pro_yearly), WEEKLY is $rc_weekly (inv_pro_weekly), LIFETIME is $rc_lifetime (inv_pro_lifetime). The product ids are not typed in the app; they come through the packages. src/purchases.ts is unchanged.
@@ -51,14 +56,15 @@ Set up first: the RevenueCat key and the Expo project id are in app.json (Dec 10
 
 ## Noticed, not changed
 
-- A photo taken or chosen while editing an item, then Cancel (not Save): the new photo file stays in the app's folder, unused. It is small (resized), and nothing shows it; a clean-up of unused photos at launch would remove it.
-- Quantities typed as "2,125" read as 2125 (a thousands comma), as in the US. In a locale with a decimal comma that could be meant as 2.125; "2,5" and "1.250,5" read as expected. Counts of a few units are not affected.
-- The stock in and out sheet's day picker goes back seven days (Today, Yesterday, then weekday and date). An older delivery is entered as today.
-- The hidden test menu shows in development and on a phone whose Pro came from the sandbox, as in the engine. A TestFlight tester needs to buy Pro once in the sandbox to see it.
-- No NSPhotoLibraryUsageDescription and no NSMicrophoneUsageDescription: choosing a photo uses the system picker, which needs no permission, and the camera never records sound. Timestamp Camera build 1 passed Apple's processing with the same setup. If processing asks for either, it is one line in app.json.
-- On a 393x852 screen, the in-app upgrade screen's features list scrolls in a short area above the pinned plans and Continue; the plans and the legal lines are always visible, as the layout intends.
-- The App Review note says this app is separate from our home inventory app and how they differ, without naming it (no other app or brand names anywhere). Brian may want to name it there if App Review asks.
+- A photo taken or chosen while editing an item, then Cancel (not Save): the new photo file stays in the app's folder, unused. It is small (resized), and nothing shows it; a clean-up of unused photos at launch would remove it. Decided Dec 10 (Cowork): kept as it is for 1.0.0.
+- Quantities typed as "2,125" read as 2125 (a thousands comma), as in the US. In a locale with a decimal comma that could be meant as 2.125; "2,5" and "1.250,5" read as expected. Counts of a few units are not affected. Decided Dec 10 (Cowork): kept as it is for 1.0.0.
+- The stock in and out sheet's day picker goes back seven days (Today, Yesterday, then weekday and date). An older delivery is entered as today. Decided Dec 10 (Cowork): kept as it is for 1.0.0.
+- The hidden test menu shows in development and on a phone whose Pro came from the sandbox, as in the engine. A TestFlight tester needs to buy Pro once in the sandbox to see it. Decided Dec 10 (Cowork): kept as it is for 1.0.0.
+- No NSPhotoLibraryUsageDescription and no NSMicrophoneUsageDescription: choosing a photo uses the system picker, which needs no permission, and the camera never records sound. Timestamp Camera build 1 passed Apple's processing with the same setup. If processing asks for either, it is one line in app.json. Decided Dec 10 (Cowork): kept as it is for 1.0.0.
+- On a 393x852 screen, the in-app upgrade screen's features list scrolls in a short area above the pinned plans and Continue; the plans and the legal lines are always visible, as the layout intends. Decided Dec 10 (Cowork): kept as it is for 1.0.0.
+- The App Review note says this app is separate from our home inventory app and how they differ, without naming it (no other app or brand names anywhere). Brian may want to name it there if App Review asks. Decided Dec 10 (Cowork): kept as it is for 1.0.0. The wording stays.
 - Prices and the trial are set in App Store Connect, not here. The renders use the real prices of Dec 9 ($39.99 a year with 7 days free, $6.99 a week with 3 days free, $79.99 once: Brian's pick A), with the B files (no trial on Yearly) kept beside 12, 17 and 18; the text on the phone still comes from StoreKit.
 - The renders come from a react-native-web copy with a stand-in camera; the iOS switch, the camera picture, the share and print sheets and the Face ID prompt look different on a phone. The browser's focus ring is hidden in them, as iOS draws none.
-- The cost and price lines on an item say "$18.50 each" whatever the unit; for an item in bags, "a bag" would read better. Not in this review's list.
-- At these prices the Yearly tag says "Save 88%" (against 52 weeks at $6.99). It is the real number, but it may read as too good to be true.
+- The cost and price lines on an item said "$18.50 each" whatever the unit. Fixed Dec 10 (Cowork's decision): "$18.50 per bag", "$4.00 per bottle", "each" only for each.
+- The Edit item screen's field labels still say "Cost each" and "Price each" whatever the unit (the unit is picked further up the same screen). Not in Cowork's list; a "per bag" label would need room in the half-width fields.
+- At these prices the Yearly tag says "Save 88%" (against 52 weeks at $6.99). It is the real number, but it may read as too good to be true. Decided Dec 10 (Cowork): kept as it is for 1.0.0.

@@ -7,7 +7,7 @@ import { canSeeValue } from '../gates';
 import { formatMoment } from '../format';
 import { formatMoney } from '../money';
 import { codeLabel } from '../barcode';
-import { formatQty, isLow, moveTitle, qtyWithUnit, shortBy, unitFor, type Movement } from '../stock';
+import { formatQty, isLow, moveTitle, perUnit, qtyWithUnit, shortBy, unitFor, type Movement } from '../stock';
 import { photoUri } from '../photos';
 import { Bar, Bin, Bump, Hint, Key, Label, Line, LowTag, Plain } from '../ui/Shelf';
 import MoveSheet from './MoveSheet';
@@ -83,8 +83,8 @@ export default function ItemScreen({ id, onBack, onEdit, startMove }: { id: stri
           <Label theme={theme}>Details</Label>
           <Bin theme={theme}>
             <Line theme={theme} first label="Reorder level" sub={item.reorderAt == null ? 'Not set. Set one to see this item on the low stock list.' : low && order != null ? `${formatQty(item.reorderAt, loc)}. Order at least ${formatQty(order, loc)}.` : formatQty(item.reorderAt, loc)} />
-            <Line theme={theme} label="Cost" sub={item.cost == null ? 'Not set' : `${money(item.cost)} each`} />
-            <Line theme={theme} label="Price" sub={item.price == null ? 'Not set' : `${money(item.price)} each`} />
+            <Line theme={theme} label="Cost" sub={item.cost == null ? 'Not set' : `${money(item.cost)} ${perUnit(item.unit)}`} />
+            <Line theme={theme} label="Price" sub={item.price == null ? 'Not set' : `${money(item.price)} ${perUnit(item.unit)}`} />
             {item.cost != null ? (
               canSeeValue(isPro) ? (
                 <Line theme={theme} label="Value at cost" sub={money(Math.round(Math.max(0, item.qty) * item.cost))} />

@@ -239,6 +239,10 @@ test('review safety: no brand names; point of sale, accounting, tax and more tha
 test('units on screen come from qtyWithUnit or unitFor (plurals); the count record says Same for no difference', () => {
   for (const f of ['src/screens/StockList.tsx', 'src/screens/Intro.tsx', 'src/screens/ItemScreen.tsx', 'src/screens/MoveSheet.tsx', 'src/screens/CountMode.tsx', 'src/screens/CountRecord.tsx', 'src/screens/ScanResult.tsx'])
     assert.doesNotMatch(read(f), />\{(item|i|one|d\.line|item\.line)\.unit\}<|\} \$\{(item|i|d\.line)\.unit\}|`\$\{item\.unit\} on hand`/, f);
+  const itemScreen = read('src/screens/ItemScreen.tsx');
+  assert.match(itemScreen, /\$\{money\(item\.cost\)\} \$\{perUnit\(item\.unit\)\}/);
+  assert.match(itemScreen, /\$\{money\(item\.price\)\} \$\{perUnit\(item\.unit\)\}/);
+  assert.doesNotMatch(itemScreen, /\)\} each`/, 'no fixed "each" after a cost or price');
   const rec = read('src/screens/CountRecord.tsx');
   assert.match(rec, /d === 0 \? \(\s*<Text style=\{\[type\.strong, \{ color: theme\.inkSoft \}\]\}>Same<\/Text>/);
   assert.doesNotMatch(rec, /: '0'\}/);
