@@ -1,0 +1,80 @@
+{
+  "expo": {
+    "name": "Inventory",
+    "slug": "inventorytracker",
+    "scheme": "inventorytracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#C2410C",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.bwk.inventorytracker",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationCategoryType": "public.app-category.business"
+      }
+    },
+    "android": {
+      "package": "com.bwk.inventorytracker",
+      "adaptiveIcon": {
+        "backgroundColor": "#C2410C",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-sqlite",
+      "expo-localization",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Inventory uses the camera only to read barcodes and take item photos. Nothing leaves your iPhone.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": "Inventory uses the camera only to read barcodes and take item photos. Nothing leaves your iPhone.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Inventory uses Face ID to lock the app, so only you can open your stock list."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#C2410C",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#0C0D0E"
+          }
+        }
+      ],
+      "./plugins/withoutPushEntitlement"
+    ],
+    "extra": {
+      "revenueCatApiKeyIos": "appl_tKpXVeMymAGlhuCErgNwlGubTRn",
+      "eas": {
+        "projectId": "7e69930e-1569-4234-ac7c-d190bb42cddf"
+      }
+    },
+    "owner": "bkdeveloper123"
+  }
+}
