@@ -36,6 +36,9 @@ export interface Theme {
   /** The scanner's frame around the camera. */
   scanFrame: string;
   scrim: string;
+  /** Marks and words over the camera picture (corners, focus ring, zoom, hint), and the picked zoom's letters. */
+  onPicture: string;
+  onPicturePicked: string;
   isDark: boolean;
 }
 
@@ -56,6 +59,8 @@ export const lightTheme: Theme = {
   danger: '#A61B12',
   scanFrame: '#0E0F10',
   scrim: 'rgba(10, 10, 10, 0.5)',
+  onPicture: '#FFFFFF',
+  onPicturePicked: '#0E0F10',
   isDark: false,
 };
 
@@ -76,6 +81,8 @@ export const darkTheme: Theme = {
   danger: '#FF8A80',
   scanFrame: '#000000',
   scrim: 'rgba(0, 0, 0, 0.65)',
+  onPicture: '#FFFFFF',
+  onPicturePicked: '#0C0D0E',
   isDark: true,
 };
 
@@ -94,14 +101,18 @@ export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 };
  * Atkinson Next Tab: Atkinson Hyperlegible Next (SIL OFL), made for
  * telling look-alike letters and digits apart (0 and O, 1 and l, 5 and S,
  * 8 and B), with its tabular figures made the default by store/fonts.py,
- * so columns of quantities line up and a code reads right. Used for every
- * word in the app; sizes follow Dynamic Type.
+ * so columns of quantities line up. Build 2: its zero is plain (no slash),
+ * because in the big numbers the slashed zero read as another character;
+ * barcodes and SKU codes keep the slashed zero in Atkinson Next Code
+ * (fonts.code). Used for every word in the app; sizes follow Dynamic Type.
  */
 export const fonts = {
   regular: 'ANT-Regular',
   semibold: 'ANT-SemiBold',
   bold: 'ANT-Bold',
   heavy: 'ANT-ExtraBold',
+  /** Barcodes and SKU codes only: Atkinson Next Code, the same face with the slashed zero. */
+  code: 'ANT-Code',
 };
 
 /**
@@ -137,4 +148,5 @@ export const UI_FONT_FILES = {
   [fonts.semibold]: require('../assets/fonts/AtkinsonNextTab-SemiBold.ttf'),
   [fonts.bold]: require('../assets/fonts/AtkinsonNextTab-Bold.ttf'),
   [fonts.heavy]: require('../assets/fonts/AtkinsonNextTab-ExtraBold.ttf'),
+  [fonts.code]: require('../assets/fonts/AtkinsonNextCode-Regular.ttf'),
 };

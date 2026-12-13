@@ -24,8 +24,8 @@
  *   Toast    a short line near the top for a few seconds
  *   Sheet    a sheet from the bottom over a dimmed screen
  */
-import React, { createContext, useContext, useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Modal, Pressable, PressableProps, ScrollView, StyleProp, StyleSheet, Switch, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BIG, TOUCH, Theme, radius, space, type } from '../theme';
 import Icon, { IconName } from './Icon';
@@ -277,14 +277,94 @@ export function Label({ theme, children, style }: { theme: Theme; children: Reac
 
 /** A text field with its label above. */
 export function Entry({ theme, label, style, right, ...rest }: TextInputProps & { theme: Theme; label?: string; right?: React.ReactNode }) {
+  const reveal = useContext(RevealContext);
   return (
     <View style={{ gap: space.xs }}>
       {label ? <Text style={[type.small, { color: theme.inkSoft, fontFamily: type.strong.fontFamily }]}>{label}</Text> : null}
       <View style={[styles.entry, { backgroundColor: theme.card, borderColor: theme.edge }]}>
-        <TextInput placeholderTextColor={theme.inkFaint} accessibilityLabel={label} {...rest} style={[type.body, { color: theme.ink, flex: 1, paddingVertical: space.m }, style]} />
+        <TextInput
+          placeholderTextColor={theme.inkFaint}
+          accessibilityLabel={label}
+          {...rest}
+          onFocus={(e) => {
+            reveal?.();
+            rest.onFocus?.(e);
+          }}
+          style={[type.body, { color: theme.ink, flex: 1, paddingVertical: space.m }, style]}
+        />
         {right}
       </View>
     </View>
+  );
+}
+
+/** Set by FormScroll: scrolls the focused field fully above the keyboard. */
+const RevealContext = createContext<(() => void) | null>(null);
+
+/** Room left between the focused field and the keyboard. */
+export const ABOVE_KEYBOARD = space.xl;
+
+/**
+ * A form that scrolls (New item, Edit item). Build 2: the focused field
+ * always ends up fully above the keyboard. iOS grows the scroll area by
+ * the keyboard (automaticallyAdjustKeyboardInsets, in place of a
+ * KeyboardAvoidingView, whose resize raced the scroll and left the field
+ * half under the keyboard), and on every focus and every keyboard change
+ * (the number pad and the letter keyboard are not the same height) the
+ * field is measured on screen and scrolled up past the keyboard's top
+ * with ABOVE_KEYBOARD to spare.
+ */
+export function FormScroll({ children, contentContainerStyle }: { children: React.ReactNode; contentContainerStyle?: StyleProp<ViewStyle> }) {
+  const ref = useRef<ScrollView>(null);
+  const y = useRef(0);
+  const keyboardTop = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reveal = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    // After iOS has moved the keyboard and the insets.
+    timer.current = setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput();
+      const top = keyboardTop.current;
+      if (!input || top == null) return;
+      input.measureInWindow((_x, fieldTop, _w, h) => {
+        const over = fieldTop + h + ABOVE_KEYBOARD - top;
+        if (over > 0) ref.current?.scrollTo({ y: y.current + over, animated: true });
+      });
+    }, 80);
+  }, []);
+  useEffect(() => {
+    const onKeyboard = (e: { endCoordinates: { screenY: number } }) => {
+      keyboardTop.current = e.endCoordinates.screenY;
+      reveal();
+    };
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', onKeyboard),
+      Keyboard.addListener('keyboardDidChangeFrame', onKeyboard),
+      Keyboard.addListener('keyboardDidHide', () => {
+        keyboardTop.current = null;
+      }),
+    ];
+    return () => {
+      subs.forEach((s) => s.remove());
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [reveal]);
+  return (
+    <RevealContext.Provider value={reveal}>
+      <ScrollView
+        ref={ref}
+        automaticallyAdjustKeyboardInsets
+        onScroll={(e) => {
+          y.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={contentContainerStyle}
+      >
+        {children}
+      </ScrollView>
+    </RevealContext.Provider>
   );
 }
 
@@ -333,6 +413,14 @@ export function Bar({ theme, title, onBack, backLabel = 'Back', right }: { theme
 }
 
 /** A short line near the top for a few seconds. */
+/** The height of the bar on a pushed screen (back, title, a key). */
+export const BAR_HEIGHT = TOUCH + 6;
+
+/**
+ * The note after a move or a save. Build 2: it sits under the header
+ * (below the bar with the back arrow), not over it, so the back arrow
+ * never shows beside it. `top` is the safe area's top.
+ */
 export function Toast({ theme, text, top }: { theme: Theme; text: string | null; top: number }) {
   const fade = useRef(new Animated.Value(0)).current;
   const last = useRef(text);
@@ -341,7 +429,7 @@ export function Toast({ theme, text, top }: { theme: Theme; text: string | null;
     Animated.timing(fade, { toValue: text ? 1 : 0, duration: 160, useNativeDriver: true }).start();
   }, [text, fade]);
   return (
-    <Animated.View pointerEvents="none" style={[styles.toast, { top: top + space.s, opacity: fade, backgroundColor: theme.solid }]} accessibilityLiveRegion="polite">
+    <Animated.View pointerEvents="none" style={[styles.toast, { top: top + BAR_HEIGHT + space.s, opacity: fade, backgroundColor: theme.solid }]} accessibilityLiveRegion="polite">
       <Text style={[type.strong, { color: theme.onSolid, textAlign: 'center', fontSize: 16 }]}>{last.current}</Text>
     </Animated.View>
   );
@@ -387,7 +475,7 @@ const styles = StyleSheet.create({
   entry: { minHeight: 54, borderRadius: radius.small, borderWidth: 1.5, paddingHorizontal: space.m, flexDirection: 'row', alignItems: 'center', gap: space.s },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   choice: { minHeight: 44, borderRadius: radius.small, borderWidth: 1.5, paddingHorizontal: space.m, justifyContent: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: TOUCH + 6, paddingHorizontal: space.s },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: BAR_HEIGHT, paddingHorizontal: space.s },
   barSide: { minWidth: 96 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: TOUCH, paddingRight: space.s },
   barTitle: { flex: 1, textAlign: 'center' },

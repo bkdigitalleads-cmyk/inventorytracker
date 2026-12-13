@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useTheme, space, type, Theme } from '../theme';
+import { useTheme, space, type, fonts, Theme } from '../theme';
 import { useData } from '../data';
 import { useApp } from '../state';
 import { canSeeValue } from '../gates';
@@ -54,7 +54,7 @@ export default function ItemScreen({ id, onBack, onEdit, startMove }: { id: stri
             </Text>
             {item.code ? (
               <Text style={[type.small, { color: theme.inkSoft }]} selectable>
-                {codeLabel(item.code)} {item.code}
+                {codeLabel(item.code)} <Text style={{ fontFamily: fonts.code }}>{item.code}</Text>
               </Text>
             ) : null}
             {item.location || item.category ? <Text style={[type.small, { color: theme.inkSoft }]}>{[item.location, item.category].filter(Boolean).join('  ·  ')}</Text> : null}
@@ -108,6 +108,7 @@ export default function ItemScreen({ id, onBack, onEdit, startMove }: { id: stri
       </ScrollView>
       <MoveSheet
         item={moving ? item : null}
+        moves={moves}
         dir={moving ?? 'in'}
         onClose={() => setMoving(null)}
         onDone={(text) => {

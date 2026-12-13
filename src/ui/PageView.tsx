@@ -4,7 +4,7 @@ import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import type { FontKey, Page } from '../pdf/layout';
 import { fonts } from '../theme';
 
-const FONT_FOR: Record<FontKey, string> = { regular: fonts.regular, bold: fonts.bold };
+const FONT_FOR: Record<FontKey, string> = { regular: fonts.regular, bold: fonts.bold, code: fonts.code };
 
 /** A PDF sheet's page on screen, drawn from the same operations as the PDF with the same fonts. White in both themes, as it prints. */
 export default function PageView({ page, width, label }: { page: Page; width: number; label: string }) {

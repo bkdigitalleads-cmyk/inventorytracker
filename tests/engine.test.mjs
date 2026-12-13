@@ -100,6 +100,75 @@ test('the upgrade screen opens on item 26, a second PDF or any CSV, a second cou
   for (const w of ['pdfWork', 'printWork', 'csvWork']) assert.match(ex, new RegExp(`work=\\{${w}\\}`));
 });
 
+test('build 2: a locked tap always shows the upgrade screen, even after one that never appeared; it always closes; Pro answers at once', async () => {
+  const P = await import('../src/proGate.ts');
+  let pro = false;
+  const shown = [];
+  const gate = P.createProGate({ isPro: () => pro, show: (r) => shown.push(r) });
+  // Build 1 on Brian's phone: the first ask's screen never appeared, so nobody closed it.
+  const stuck = gate.ask('items');
+  assert.equal(gate.open, 'items');
+  // The next locked tap (Start a count) still shows the screen, with its own reason, and the stuck tap gets its answer.
+  const second = gate.ask('count');
+  assert.equal(gate.open, 'count');
+  assert.deepEqual(shown, ['items', 'count']);
+  assert.equal(await stuck, false);
+  // Every reason shows, in turn.
+  for (const r of ['pdf', 'csv', 'value', 'lock', 'pro']) {
+    gate.ask(r);
+    assert.equal(gate.open, r);
+  }
+  assert.equal(await second, false);
+  // Closing answers the tap that opened it, after a purchase has had its tick to set Pro.
+  const last = gate.ask('lock');
+  pro = true;
+  gate.closed();
+  assert.equal(gate.open, null);
+  assert.equal(shown.at(-1), null);
+  assert.equal(await last, true);
+  // With Pro, no screen.
+  const n = shown.length;
+  assert.equal(await gate.ask('csv'), true);
+  assert.equal(shown.length, n);
+  // A store that never answers ends in the fallback; one that throws too.
+  assert.equal(await P.withTimeout(new Promise(() => {}), 20, null), null);
+  assert.equal(await P.withTimeout(Promise.reject(new Error('x')), 1000, 'none'), 'none');
+  assert.equal(await P.withTimeout(Promise.resolve('plans'), 1000, null), 'plans');
+});
+
+test('build 2: the upgrade screen is a cover drawn in the app (no iOS modal to refuse it), mounted last and outside the padded views, and it never waits on the store forever', () => {
+  const pw = read('src/screens/Paywall.tsx');
+  assert.doesNotMatch(pw, /<Modal\b/);
+  assert.doesNotMatch(pw, /\bModal\b.*from 'react-native'/);
+  assert.match(pw, /StyleSheet\.absoluteFill, styles\.cover/);
+  assert.match(pw, /accessibilityViewIsModal=\{visible\}/);
+  assert.match(pw, /withTimeout\(getOffering\(\), STORE_WAIT_MS, null\)/);
+  assert.match(pw, /label="Try again"/);
+  const st = read('src/state.tsx');
+  assert.match(st, /createProGate<PaywallReason>/);
+  assert.match(st, /askPro = useCallback\(\(reason: PaywallReason\) => gate\.ask\(reason\)/);
+  const app = read('App.tsx');
+  // Both branches: the cover is the last child of the outer view, after the padded one.
+  assert.match(app, /<\/View>\s*<PaywallModal privacyUrl=\{PRIVACY_URL\} onboarding trialPlan=\{trialPlan\} \/>\s*<\/View>\s*\);/);
+  assert.match(app, /<\/View>\s*\{\/\*[^*]*\*\/\}\s*<PaywallModal privacyUrl=\{PRIVACY_URL\} \/>\s*<\/View>\s*\);/);
+  assert.equal((app.match(/<PaywallModal /g) ?? []).length, 2);
+  // The Face ID cover is drawn after the app, so it stays above the upgrade screen.
+  assert.match(app, /<LockGate>\s*<Shell \/>\s*<\/LockGate>/);
+  // Every gate site, and nothing between a locked tap and askPro.
+  const sites = [
+    ['App.tsx', "askPro('items')"],
+    ['App.tsx', "askPro('pro')"],
+    ['src/screens/Counts.tsx', "askPro('count')"],
+    ['src/screens/Export.tsx', "askPro('pdf')"],
+    ['src/screens/Export.tsx', "askPro('csv')"],
+    ['src/screens/StockList.tsx', "onPress={() => askPro('value')}"],
+    ['src/screens/ItemScreen.tsx', "onPress={() => askPro('value')}"],
+    ['src/screens/Settings.tsx', "askPro('lock')"],
+    ['src/screens/Settings.tsx', "onPress={() => askPro('pro')}"],
+  ];
+  for (const [f, s] of sites) assert.ok(read(f).includes(s), `${f}: ${s}`);
+});
+
 test('the free plan: 25 items, the first count, the first PDF; value, CSV and lock with Pro', () => {
   assert.equal(G.FREE_ITEMS, 25);
   assert.equal(G.canAddItem(false, 24), true);
@@ -133,6 +202,66 @@ test('the camera is asked for only on the first tap on Scan; refused, the Scan s
   for (const f of ['ean13', 'upca', 'code128', 'qr']) assert.ok(existsSync(`${ROOT}store/scan-test/${f}.png`), f);
 });
 
+test('build 2 scanner: opens at about 2x with a 1x and 2x switch, iOS keeps focusing, a tap focuses again with a ring, codes read anywhere, a hint after 4 seconds', async () => {
+  const C = await import('../src/scanCamera.ts');
+  assert.equal(C.START_ZOOM, '2x');
+  assert.equal(C.ZOOM['1x'], 0);
+  // About 2x on the zoom maximums iPhones report (16 to about 190): never under 1.5x, never over 2.5x.
+  for (const max of [16, 32, 64, 123.75, 135, 190]) {
+    const f = C.zoomFactor(C.ZOOM['2x'], max);
+    assert.ok(f >= 1.5 && f <= 2.5, `${max}: ${f}`);
+  }
+  assert.equal(C.SLOW_HINT, 'Hold it a little farther away, or tap to focus.');
+  assert.equal(C.SLOW_HINT_MS, 4000);
+  const sc = read('src/screens/Scanner.tsx');
+  assert.match(sc, /zoom=\{ZOOM\[zoom\]\}/);
+  // 'off' is iOS continuous autofocus (expo-camera CameraEnums.swift); 'on' only for a moment after a tap.
+  assert.match(sc, /autofocus=\{focusOnce \? 'on' : 'off'\}/);
+  assert.match(sc, /setTimeout\(\(\) => setFocusOnce\(false\), REFOCUS_MS\)/);
+  assert.match(sc, /<Pressable style=\{StyleSheet\.absoluteFill\} onPress=\{refocus\}/);
+  assert.match(sc, /<FocusRing /);
+  assert.match(sc, /\{SLOW_HINT\}/);
+  assert.match(sc, /\['1x', '2x'\]/);
+  // No small target: the corners mark the whole picture.
+  assert.doesNotMatch(sc, /aim: \{ width: 270/);
+  assert.doesNotMatch(sc, /inside the frame/);
+  // Not the full-screen system scanner (docs/scanning.md section 2b says why).
+  assert.doesNotMatch(sc, /launchScanner/);
+  // expo-camera sets no region of interest, so iOS reads the whole picture.
+  const swift = readFileSync(`${ROOT}node_modules/expo-camera/ios/Current/CameraSessionManager.swift`, 'utf8');
+  assert.match(swift, /pow\(device\.activeFormat\.videoMaxZoomFactor \/ minZoom, delegate\.zoom\)/);
+  for (const f of walk(`${ROOT}node_modules/expo-camera/ios`, ['.swift'])) assert.doesNotMatch(readFileSync(f, 'utf8'), /rectOfInterest|focusPointOfInterest/, f);
+  assert.match(read('docs/scanning.md'), /## 2b\. Build 2/);
+});
+
+test('build 2 screens: the amount centered in its box at every size, the focused field above the keyboard, the note under the header, days from when the item was added', () => {
+  const mv = read('src/screens/MoveSheet.tsx');
+  // No giant line height on the field (it cut the top off the 7); a fixed box iOS centers in, a size that shrinks for long numbers, no Dynamic Type growth.
+  assert.doesNotMatch(mv, /type\.giant, styles\.amount/);
+  assert.match(mv, /amount: \{[^}]*height: 96[^}]*\}/);
+  assert.doesNotMatch(mv.match(/amount: \{[^}]*\}/)[0], /lineHeight/);
+  assert.match(mv, /maxFontSizeMultiplier=\{1\}/);
+  assert.match(mv, /fontSize: amountSize\(text\)/);
+  assert.match(mv, /return n <= 4 \? 72 : n === 5 \? 60 : n === 6 \? 50 : 42;/);
+  // The days offered start on the day the item was added (or its last count), and a refusal is said, never a silent tap.
+  assert.match(mv, /moveDays\(now, earliest\)/);
+  assert.match(mv, /earliestMoveTime\(item\.createdAt, moves\)/);
+  assert.match(mv, /setRefused\(res\.why\)/);
+  assert.match(read('src/screens/ItemScreen.tsx'), /moves=\{moves\}/);
+  // New item and Edit item: one screen, a FormScroll, no KeyboardAvoidingView.
+  const ed = read('src/screens/EditItem.tsx');
+  assert.match(ed, /<FormScroll contentContainerStyle=\{styles\.scroll\}>/);
+  assert.doesNotMatch(ed, /KeyboardAvoidingView|<ScrollView/);
+  const kit = read('src/ui/Shelf.tsx');
+  assert.match(kit, /automaticallyAdjustKeyboardInsets/);
+  for (const e of ['keyboardDidShow', 'keyboardDidChangeFrame', 'keyboardDidHide']) assert.ok(kit.includes(`'${e}'`), e);
+  assert.match(kit, /const over = fieldTop \+ h \+ ABOVE_KEYBOARD - top;/);
+  assert.match(kit, /reveal\?\.\(\);\s*rest\.onFocus\?\.\(e\);/);
+  // The note after a move sits under the bar with the back arrow.
+  assert.match(kit, /top: top \+ BAR_HEIGHT \+ space\.s/);
+  assert.match(kit, /minHeight: BAR_HEIGHT/);
+});
+
 // ---------- config ----------
 
 const CAMERA_TEXT = 'Inventory uses the camera only to read barcodes and take item photos. Nothing leaves your iPhone.';
@@ -143,7 +272,7 @@ test('app.json: identity, iPhone only, the camera and Face ID texts only, push e
   assert.equal(app.slug, 'inventorytracker');
   assert.equal(app.ios.bundleIdentifier, 'com.bwk.inventorytracker');
   assert.equal(app.version, '1.0.0');
-  assert.equal(app.ios.buildNumber, '1');
+  assert.equal(app.ios.buildNumber, '2', 'build 2: one more than build 1, which is on TestFlight');
   assert.equal(app.owner, 'bkdeveloper123');
   assert.equal(app.ios.supportsTablet, false);
   assert.equal(app.ios.infoPlist.LSApplicationCategoryType, 'public.app-category.business');
@@ -350,7 +479,7 @@ const pngSize = (f) => {
 };
 
 test('design: every brief screen rendered at 393x852 points (2x), light and dark (12, 17 and 18 in store state A, with B kept beside them); three icon options, Shelf picked', () => {
-  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [n, `${n}-B-yearly-no-trial`])];
+  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', '22-scanner-hint', '23-scanner-focus', '24-toast-after-move', '25-history-by-date', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [n, `${n}-B-yearly-no-trial`])];
   for (const n of need)
     for (const s of ['light', 'dark']) {
       const f = `${ROOT}docs/design/after/${n}-${s}.png`;
@@ -396,15 +525,26 @@ test('theme: one accent, used on the main button, the scan key, the scan line an
   for (const f of walk(`${ROOT}src/screens`, ['.tsx'])) assert.doesNotMatch(readFileSync(f, 'utf8'), /color: '#(?!FFFFFF)[0-9A-Fa-f]{6}'/, `ad hoc colour in ${f}`);
 });
 
-test('fonts: only SIL OFL, with the licence; Atkinson Next Tab digits are all one width', async () => {
+test('fonts: only SIL OFL, with the licence; digits all one width; a plain zero everywhere, the slashed zero only in the code face (build 2)', async () => {
   assert.match(read('assets/fonts/OFL-AtkinsonHyperlegibleNext.txt'), /SIL Open Font License/);
   const fonts = readdirSync(`${ROOT}assets/fonts`).filter((f) => f.endsWith('.ttf'));
-  assert.deepEqual(fonts.sort(), ['AtkinsonNextTab-Bold.ttf', 'AtkinsonNextTab-ExtraBold.ttf', 'AtkinsonNextTab-Regular.ttf', 'AtkinsonNextTab-SemiBold.ttf']);
+  assert.deepEqual(fonts.sort(), ['AtkinsonNextCode-Regular.ttf', 'AtkinsonNextTab-Bold.ttf', 'AtkinsonNextTab-ExtraBold.ttf', 'AtkinsonNextTab-Regular.ttf', 'AtkinsonNextTab-SemiBold.ttf']);
   assert.match(read('docs/fonts/OFL-AtkinsonHyperlegibleNext.txt'), /SIL Open Font License/);
   const fontkit = (await import('@pdf-lib/fontkit')).default;
+  const outlines = (font, ch) => font.layout(ch).glyphs[0].path.commands.filter((c) => c.command === 'moveTo').length;
   for (const f of fonts) {
     const font = fontkit.create(readFileSync(`${ROOT}assets/fonts/${f}`));
     const widths = new Set('0123456789'.split('').map((d) => font.layout(d).glyphs[0].advanceWidth));
     assert.equal(widths.size, 1, f);
+    // The plain zero is an outline and one counter; the slashed zero's counter is cut in two.
+    assert.equal(outlines(font, '0'), f.startsWith('AtkinsonNextCode') ? 3 : 2, f);
+    assert.equal(font.familyName, f.startsWith('AtkinsonNextCode') ? 'Atkinson Next Code' : 'Atkinson Next Tab', f);
   }
+  // The code face is used for codes only: the code line on an item, a scan result, the list row, the two code fields and the PDF.
+  assert.match(read('src/theme.ts'), /\[fonts\.code\]: require\('\.\.\/assets\/fonts\/AtkinsonNextCode-Regular\.ttf'\)/);
+  const uses = visibleSources().filter((f) => f.endsWith('.tsx') && readFileSync(f, 'utf8').includes('fonts.code')).map((f) => f.replace(ROOT, '')).sort();
+  assert.deepEqual(uses, ['src/screens/EditItem.tsx', 'src/screens/ItemScreen.tsx', 'src/screens/ScanResult.tsx', 'src/screens/Scanner.tsx', 'src/screens/StockList.tsx', 'src/ui/PageView.tsx']);
+  assert.match(read('src/screens/ItemScreen.tsx'), /<Text style=\{\{ fontFamily: fonts\.code \}\}>\{item\.code\}<\/Text>/);
+  assert.match(read('src/pdf/layout.ts'), /text\(x0, y \+ 24, r\.code, 'code'/);
+  assert.match(read('store/fonts.py'), /plain_zero\(f, "zero"\)/);
 });

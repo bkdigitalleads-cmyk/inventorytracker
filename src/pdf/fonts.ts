@@ -13,6 +13,7 @@ export type FontBytes = Record<FontKey, Uint8Array>;
 export const FONT_FILES: Record<FontKey, string> = {
   regular: 'AtkinsonNextTab-Regular.ttf',
   bold: 'AtkinsonNextTab-Bold.ttf',
+  code: 'AtkinsonNextCode-Regular.ttf',
 };
 
 /** OpenType features off, so measured widths are what pdf-lib sets. */

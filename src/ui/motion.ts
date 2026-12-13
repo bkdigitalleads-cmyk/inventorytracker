@@ -5,6 +5,8 @@ import * as Haptics from 'expo-haptics';
  * feedback comes by touch.
  */
 export const MODAL_ANIMATION = 'fade' as const;
+/** The upgrade screen's fade, drawn in the app (Paywall.tsx). */
+export const COVER_FADE_MS = 220;
 
 /** Saved, applied, a file out: a soft confirmation. */
 export const savedHaptic = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

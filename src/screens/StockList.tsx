@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { useTheme, space, type, Theme } from '../theme';
+import { useTheme, space, type, fonts, Theme } from '../theme';
 import { useData } from '../data';
 import { useApp } from '../state';
 import { canSeeValue, itemsLeftLine } from '../gates';
@@ -122,7 +122,10 @@ export function ItemRow({ theme, item, first, last, locale, onPress, right }: { 
         </Text>
         {sub ? (
           <Text style={[type.small, { color: theme.inkSoft }]} numberOfLines={1}>
-            {sub}
+            {item.location}
+            {item.location && item.code ? '  ·  ' : ''}
+            {/* Codes keep the slashed zero (fonts.code). */}
+            {item.code ? <Text style={{ fontFamily: fonts.code }}>{item.code}</Text> : null}
           </Text>
         ) : null}
       </View>

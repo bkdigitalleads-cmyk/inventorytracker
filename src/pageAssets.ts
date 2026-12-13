@@ -14,6 +14,7 @@ import { writePdf } from './pdf/pdf';
 const MODULES: Record<FontKey, number> = {
   regular: require('../assets/fonts/AtkinsonNextTab-Regular.ttf'),
   bold: require('../assets/fonts/AtkinsonNextTab-Bold.ttf'),
+  code: require('../assets/fonts/AtkinsonNextCode-Regular.ttf'),
 };
 
 export interface PageKit {
