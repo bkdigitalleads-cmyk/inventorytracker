@@ -142,6 +142,88 @@ export function planMove(onHand: number, dir: 'in' | 'out', amount: number | nul
   return { ok: true, after, delta: dir === 'in' ? a : -a };
 }
 
+// ---------- dates of a move (build 2) ----------
+
+/**
+ * The earliest time a stock in or out may be dated: not before the item
+ * was added, and not before its last count or correction, which set the
+ * number outright (a move dated before one would change what was counted).
+ */
+export function earliestMoveTime(createdAt: number, moves: Pick<Movement, 'kind' | 't'>[]): number {
+  let t = createdAt;
+  for (const m of moves) if ((m.kind === 'count' || m.kind === 'fix' || m.kind === 'start') && m.t > t) t = m.t;
+  return t;
+}
+
+/** Midnight at the start of t's day, on the phone's clock. */
+function dayStart(t: number): number {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/**
+ * The days a stock in or out can be dated: today and up to six days back,
+ * none before the day of `earliest`. Each is the same time of day as now,
+ * i days back, and never before `earliest` (so on the day the item was
+ * added, a move sits after "Started with").
+ */
+export function moveDays(now: number, earliest: number, max = 7): { back: number; t: number }[] {
+  const out: { back: number; t: number }[] = [];
+  const first = dayStart(Math.min(earliest, now));
+  for (let i = 0; i < max; i++) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    if (dayStart(d.getTime()) < first) break;
+    out.push({ back: i, t: Math.min(now, Math.max(d.getTime(), earliest + 1)) });
+  }
+  return out;
+}
+
+/**
+ * An item's history in the order things happened: newest first by the day
+ * and time of each move, then by when it was entered. Each line's "after"
+ * is worked out in that order, ending at the quantity on hand, so the
+ * balances read correctly when a move is entered for an earlier day.
+ * `moves` may come in any order.
+ */
+export function historyByTime(moves: Movement[], onHand: number): Movement[] {
+  const sorted = moves
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => b.m.t - a.m.t || b.m.createdAt - a.m.createdAt || a.i - b.i)
+    .map(({ m }) => m);
+  let after = roundQty(onHand);
+  return sorted.map((m) => {
+    const line = { ...m, after };
+    after = roundQty(after - m.delta);
+    return line;
+  });
+}
+
+/**
+ * Taking out `amount` dated `t`: there must have been that many on hand
+ * then, and every balance after it must stay at 0 or above. Null when it
+ * is fine, else the reason.
+ */
+export function backdatedOutWhy(moves: Movement[], onHand: number, t: number, amount: number, unit = '', locale = 'en-US'): string | null {
+  const lines = historyByTime(moves, onHand);
+  // The new move sorts after every move up to and including t (it is entered last).
+  let least = Infinity;
+  let atT: number | null = null;
+  for (const l of lines) {
+    if (l.t > t) least = Math.min(least, l.after);
+    else {
+      atT = l.after;
+      break;
+    }
+  }
+  const then = atT ?? 0;
+  const a = roundQty(amount);
+  if (a > roundQty(then)) return then > 0 ? `Only ${qtyWithUnit(then, unit, locale)} on hand that day.` : 'None on hand that day.';
+  if (least !== Infinity && a > roundQty(least)) return `Later moves leave only ${qtyWithUnit(least, unit, locale)}. Pick a later day.`;
+  return null;
+}
+
 /** Low when a reorder level is set and the quantity is at or under it. */
 export function isLow(item: Pick<Item, 'qty' | 'reorderAt'>): boolean {
   return item.reorderAt != null && roundQty(item.qty) <= roundQty(item.reorderAt);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { useTheme, space, type } from '../theme';
+import { useTheme, space, type, fonts } from '../theme';
 import { useData } from '../data';
 import { useApp } from '../state';
 import { canAddItem } from '../gates';
@@ -28,7 +28,7 @@ export default function ScanResult({ found, onClose, onOpen, onMove, onAdd }: { 
     <Sheet theme={theme} visible onClose={onClose} title={one ? 'Found' : found.items.length > 1 ? 'Which one?' : 'Not on your list'}>
       <View style={{ gap: space.l, paddingBottom: space.s }}>
         <Text style={[type.small, { color: theme.inkSoft }]} selectable>
-          Code {found.code}
+          Code <Text style={{ fontFamily: fonts.code }}>{found.code}</Text>
         </Text>
         {one ? (
           <>

@@ -15,7 +15,8 @@ import { formatMoney } from '../money.ts';
 import { formatQty, isLow, shortBy, totals, type Item } from '../stock.ts';
 import { summarize, type LineDiff } from '../count.ts';
 
-export type FontKey = 'regular' | 'bold';
+/** code: Atkinson Next Code, the same face with the slashed zero, for barcodes and SKU codes only (build 2). */
+export type FontKey = 'regular' | 'bold' | 'code';
 
 export interface Measure {
   /** Width of the text in points at this size, as the PDF will set it. */
@@ -79,8 +80,10 @@ interface Col {
 
 interface Row {
   cells: string[];
-  /** The second line under the first cell (code, location). */
+  /** The second line under the first cell: the code (in the code face, with its slashed zero) and the location. */
   sub: string;
+  code: string;
+  place: string;
   /** Printed bold (a low item, a count difference). */
   mark: boolean;
 }
@@ -107,6 +110,7 @@ export function sheetTable(input: SheetInput): { title: string; summary: string;
   const { locale, currency, showValue } = input;
   const money = (c: number) => formatMoney(c, currency, locale);
   const subOf = (code: string | null, loc: string) => [code, loc].filter(Boolean).join('   ');
+  const subParts = (code: string | null, loc: string) => ({ sub: subOf(code, loc), code: code ?? '', place: loc ?? '' });
   if (input.kind === 'count' && input.count) {
     const s = summarize(input.count.diffs);
     const cols: Col[] = [
@@ -120,7 +124,7 @@ export function sheetTable(input: SheetInput): { title: string; summary: string;
     const rows = input.count.diffs.map((d) => {
       const cells = [d.line.name, d.line.unit, d.onHand == null ? '' : formatQty(d.onHand, locale), d.line.counted == null ? '' : formatQty(d.line.counted, locale), d.diff == null ? '' : signed(d.diff, locale)];
       if (showValue) cells.push(d.diff == null || d.line.cost == null || d.diff === 0 ? '' : money(Math.round(d.diff * d.line.cost)));
-      return { cells, sub: subOf(d.line.code, d.line.location), mark: d.diff != null && d.diff !== 0 };
+      return { cells, ...subParts(d.line.code, d.line.location), mark: d.diff != null && d.diff !== 0 };
     });
     const diffs = s.differences === 1 ? '1 difference' : `${s.differences} differences`;
     const value = showValue && s.differences > 0 ? `, ${s.valueCents >= 0 ? '+' : '−'}${money(Math.abs(s.valueCents))} at cost` : '';
@@ -138,7 +142,7 @@ export function sheetTable(input: SheetInput): { title: string; summary: string;
     const low = items.filter(isLow);
     const rows = low.map((i) => ({
       cells: [i.name, i.unit, formatQty(i.qty, locale), formatQty(i.reorderAt ?? 0, locale), formatQty(shortBy(i) ?? 0, locale)],
-      sub: subOf(i.code, i.location),
+      ...subParts(i.code, i.location),
       mark: i.qty <= 0,
     }));
     const n = low.length;
@@ -155,7 +159,7 @@ export function sheetTable(input: SheetInput): { title: string; summary: string;
   const rows = items.map((i) => {
     const cells = [i.name, i.unit, formatQty(i.qty, locale), i.reorderAt == null ? '' : formatQty(i.reorderAt, locale)];
     if (showValue) cells.push(i.cost == null ? '' : money(i.cost), i.cost == null ? '' : money(Math.round(Math.max(0, i.qty) * i.cost)));
-    return { cells, sub: subOf(i.code, i.location), mark: isLow(i) };
+    return { cells, ...subParts(i.code, i.location), mark: isLow(i) };
   });
   const itemsWord = t.items === 1 ? '1 item' : `${formatQty(t.items, locale)} items`;
   const unitsWord = `${formatQty(t.units, locale)} units`;
@@ -227,7 +231,17 @@ export function layoutSheet(m: Measure, input: SheetInput): Page[] {
       const x = col.align === 'right' ? xs[i] + widths[i] - 4 : xs[i] + (i === 0 ? 4 : 4);
       text(x, y + (r.sub && i === 0 ? 13 : 18), c, font, SIZE, PAGE_INK, col.align, widths[i] - 8);
     });
-    if (r.sub) text(xs[0] + 4, y + 24, r.sub, 'regular', SUB, PAGE_FAINT, 'left', widths[0] - 8);
+    if (r.sub) {
+      // The code in the code face (slashed zero), then the place in the regular face, both within the first column.
+      const room = widths[0] - 8;
+      let x0 = xs[0] + 4;
+      if (r.code) {
+        const c = fit(m, r.code, 'code', SUB, room);
+        text(x0, y + 24, r.code, 'code', SUB, PAGE_FAINT, 'left', room);
+        x0 += m.width(c, 'code', SUB) + m.width('   ', 'regular', SUB);
+      }
+      if (r.place && x0 < xs[0] + 4 + room) text(x0, y + 24, r.place, 'regular', SUB, PAGE_FAINT, 'left', xs[0] + 4 + room - x0);
+    }
     y += ROW_H;
   });
   finish();

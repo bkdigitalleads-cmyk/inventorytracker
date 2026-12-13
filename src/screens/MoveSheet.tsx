@@ -3,23 +3,22 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme, space, type } from '../theme';
 import { useData } from '../data';
 import { formatShortDate, formatWeekday } from '../format';
-import { formatQty, IN_REASONS, OUT_REASONS, parseQty, planMove, qtyWithUnit, unitFor, type Item } from '../stock';
+import { backdatedOutWhy, earliestMoveTime, formatQty, IN_REASONS, OUT_REASONS, moveDays, parseQty, planMove, qtyWithUnit, unitFor, type Item, type Movement } from '../stock';
 import { Bump, Choice, Entry, Go, Hint, Label, Sheet, type Work } from '../ui/Shelf';
 import { nopeHaptic, savedHaptic } from '../ui/motion';
 
-const DAY = 86_400_000;
-
-/** The last week as choices: Today, Yesterday, then weekday and date. */
-function dayChoices(now: number, locale: string) {
-  return Array.from({ length: 7 }, (_, i) => {
-    // The same time of day, i days back, so entries on one day stay in order.
-    const t = now - i * DAY;
-    return { id: String(i), label: i === 0 ? 'Today' : i === 1 ? 'Yesterday' : `${formatWeekday(t, locale)} ${formatShortDate(t, locale)}`, t };
-  });
+/**
+ * Up to the last week as choices: Today, Yesterday, then weekday and date.
+ * Build 2: none before the day the item was added or its last count
+ * (src/stock.ts `moveDays`), so history in date order always starts with
+ * "Started with".
+ */
+function dayChoices(now: number, earliest: number, locale: string) {
+  return moveDays(now, earliest).map(({ back, t }) => ({ id: String(back), label: back === 0 ? 'Today' : back === 1 ? 'Yesterday' : `${formatWeekday(t, locale)} ${formatShortDate(t, locale)}`, t }));
 }
 
 /** Stock in or out: how many (big minus and plus, or typed), the day, and an optional reason. */
-export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item | null; dir: 'in' | 'out'; onClose: () => void; onDone: (text: string) => void }) {
+export default function MoveSheet({ item, moves, dir, onClose, onDone }: { item: Item | null; moves: Movement[]; dir: 'in' | 'out'; onClose: () => void; onDone: (text: string) => void }) {
   const theme = useTheme();
   const data = useData();
   const loc = data.locale.tag;
@@ -28,7 +27,9 @@ export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item |
   const [reason, setReason] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [work, setWork] = useState<Work>('idle');
-  const days = useMemo(() => dayChoices(Date.now(), loc), [loc, item?.id]);
+  const [refused, setRefused] = useState<string | null>(null);
+  const earliest = item ? earliestMoveTime(item.createdAt, moves) : 0;
+  const days = useMemo(() => dayChoices(Date.now(), earliest, loc), [loc, item?.id, earliest]);
 
   useEffect(() => {
     if (!item) return;
@@ -38,10 +39,15 @@ export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item |
     setOther('');
     setWork('idle');
   }, [item?.id, dir]);
+  useEffect(() => setRefused(null), [text, day, dir]);
 
   if (!item) return null;
   const amount = parseQty(text);
+  const chosen = days.find((d) => d.id === day) ?? days[0];
+  const t = chosen?.t ?? Date.now();
   const plan = planMove(item.qty, dir, amount, item.unit, loc);
+  // An earlier day: what was on hand then, and every day after it, must cover what goes out.
+  const why = !plan.ok ? plan.why : dir === 'out' && amount != null && t < Date.now() - 60_000 ? backdatedOutWhy(moves, item.qty, t, amount, item.unit, loc) : refused;
   const reasons = (dir === 'in' ? IN_REASONS : OUT_REASONS).map((r) => ({ id: r, label: r }));
   const set = (n: number) => setText(formatQty(Math.max(0, n), 'en-US').replace(/,/g, ''));
   const verb = dir === 'in' ? 'Add' : 'Take out';
@@ -49,12 +55,12 @@ export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item |
 
   const save = async () => {
     setWork('busy');
-    const back = Number(day) || 0;
-    const t = Date.now() - back * DAY;
-    const res = await data.move({ itemId: item.id, dir, amount, t, reason: other.trim() || reason || '' });
+    const res = await data.move({ itemId: item.id, dir, amount, t: chosen?.id === '0' ? Date.now() : t, reason: other.trim() || reason || '' });
     if (!res.ok) {
       setWork('idle');
       nopeHaptic();
+      // Said under the amount, never a tap that does nothing.
+      setRefused(res.why);
       return;
     }
     savedHaptic();
@@ -81,12 +87,13 @@ export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item |
             keyboardType="decimal-pad"
             selectTextOnFocus
             accessibilityLabel={`How many to ${dir === 'in' ? 'add' : 'take out'}`}
-            style={[type.giant, styles.amount, { color: theme.ink, borderColor: theme.edge, backgroundColor: theme.card }]}
+            maxFontSizeMultiplier={1}
+            style={[styles.amount, { fontFamily: type.giant.fontFamily, letterSpacing: type.giant.letterSpacing, fontSize: amountSize(text), color: theme.ink, borderColor: theme.edge, backgroundColor: theme.card }]}
           />
           <Text style={[type.small, { color: theme.inkSoft }]}>{unitFor(amount ?? 0, item.unit)}</Text>
         </Bump>
         <Hint theme={theme} style={{ textAlign: 'center' }}>
-          {plan.ok ? `${qtyWithUnit(item.qty, item.unit, loc)} on hand now, ${qtyWithUnit(plan.after, item.unit, loc)} after.` : plan.why}
+          {plan.ok && !why ? `${qtyWithUnit(item.qty, item.unit, loc)} on hand now, ${qtyWithUnit(plan.after, item.unit, loc)} after.` : why}
         </Hint>
         <View>
           <Label theme={theme}>Day</Label>
@@ -108,12 +115,27 @@ export default function MoveSheet({ item, dir, onClose, onDone }: { item: Item |
             <Entry theme={theme} value={other} onChangeText={setOther} placeholder="Or type one" maxLength={60} returnKeyType="done" accessibilityLabel="Another reason" />
           </View>
         </View>
-        <Go theme={theme} label={label} icon={dir === 'in' ? 'in' : 'out'} onPress={save} why={plan.ok ? null : plan.why} work={work} />
+        <Go theme={theme} label={label} icon={dir === 'in' ? 'in' : 'out'} onPress={save} why={why} work={work} />
       </View>
     </Sheet>
   );
 }
 
+/**
+ * The amount's size: 72 points up to four characters, smaller after that so
+ * a long number stays inside the box. Build 2: the box no longer takes the
+ * giant style's line height. Atkinson's own line is 94 points tall at 72
+ * points (ascent 984 and descent 316 per 1000), and the box gave it 80; on
+ * iOS a one-line field with a line height shorter than the font's own
+ * draws the text low and cuts its top off, which is what clipped the 7. With a fixed box height and no line height, iOS centers
+ * the number in the box; it does not grow with Dynamic Type (already 72
+ * points), so it stays centered at every text size.
+ */
+export function amountSize(text: string): number {
+  const n = text.length;
+  return n <= 4 ? 72 : n === 5 ? 60 : n === 6 ? 50 : 42;
+}
+
 const styles = StyleSheet.create({
-  amount: { alignSelf: 'stretch', width: '100%', minWidth: 0, textAlign: 'center', borderWidth: 1.5, borderRadius: 12, paddingVertical: 0, paddingHorizontal: space.m },
+  amount: { alignSelf: 'stretch', width: '100%', minWidth: 0, height: 96, textAlign: 'center', textAlignVertical: 'center', borderWidth: 1.5, borderRadius: 12, paddingVertical: 0, paddingHorizontal: space.s, includeFontPadding: false },
 });

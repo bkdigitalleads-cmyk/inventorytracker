@@ -9,7 +9,7 @@
  */
 import type { Db } from './schema.ts';
 import { codeKey, cleanCode } from '../barcode.ts';
-import { cleanNotes, cleanText, MAX_NAME, newId, planMove, roundQty, type Item, type MoveKind, type Movement } from '../stock.ts';
+import { backdatedOutWhy, cleanNotes, cleanText, earliestMoveTime, historyByTime, MAX_NAME, newId, planMove, roundQty, type Item, type MoveKind, type Movement } from '../stock.ts';
 import { applyPlan, recordLines, type Count, type CountLine } from '../count.ts';
 
 // ---------- key/value ----------
@@ -182,7 +182,17 @@ export async function moveStock(db: Db, opts: { itemId: string; dir: 'in' | 'out
       result = plan;
       return;
     }
-    const move: Movement = { id: newId(), itemId: item.id, t: opts.t, delta: plan.delta, kind: opts.dir as MoveKind, reason: cleanText(opts.reason), after: plan.after, countId: null, createdAt: opts.now };
+    // Dated before other moves (build 2): never before the item was added or its last count, and never leaving a day below 0.
+    const moves = (await db.all<MoveRow>('SELECT * FROM movements WHERE item_id = ?', [item.id])).map(toMove);
+    const t = Math.min(opts.now, Math.max(opts.t, earliestMoveTime(item.createdAt, moves) + 1));
+    if (opts.dir === 'out') {
+      const why = backdatedOutWhy(moves, item.qty, t, -plan.delta, item.unit);
+      if (why) {
+        result = { ok: false, why };
+        return;
+      }
+    }
+    const move: Movement = { id: newId(), itemId: item.id, t, delta: plan.delta, kind: opts.dir as MoveKind, reason: cleanText(opts.reason), after: plan.after, countId: null, createdAt: opts.now };
     await db.run('UPDATE items SET qty = ?, updated_at = ? WHERE id = ?', [plan.after, opts.now, item.id]);
     await writeMove(db, move);
     result = { ok: true, item: { ...item, qty: plan.after, updatedAt: opts.now }, move };
@@ -208,13 +218,18 @@ function toMove(r: MoveRow): Movement {
 }
 
 /**
- * An item's history, newest entry first. In the order it was entered, not
- * by the date picked, so each line's "after" follows from the one below
- * it even when a delivery is entered a day late.
+ * An item's history in the order things happened (build 2): newest first
+ * by the day and time picked for each move, then by when it was entered.
+ * Each line's "after" is worked out in that order from the quantity on
+ * hand (src/stock.ts `historyByTime`), so a delivery entered a day late
+ * sits on its own day and every balance still follows from the one below.
+ * (Build 1 listed entry order with the balance stored at entry, so a move
+ * dated Yesterday sat above Today's "Started with".)
  */
 export async function history(db: Db, itemId: string): Promise<Movement[]> {
+  const item = await getItem(db, itemId);
   const rows = await db.all<MoveRow>('SELECT * FROM movements WHERE item_id = ? ORDER BY created_at DESC, rowid DESC', [itemId]);
-  return rows.map(toMove);
+  return historyByTime(rows.map(toMove), item?.qty ?? 0);
 }
 
 // ---------- counts ----------

@@ -3,6 +3,7 @@
 // gates and the rating rules.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const B = await import('../src/barcode.ts');
 const S = await import('../src/stock.ts');
@@ -165,6 +166,36 @@ test('history: each movement reads as a ledger line', () => {
   assert.equal(S.moveTitle({ delta: -2, kind: 'count', reason: '', after: 17 }), 'Count −2');
   assert.equal(S.moveTitle({ delta: 10, kind: 'start', reason: '', after: 10 }, 'box'), 'Started with 10 boxes');
   assert.equal(S.moveTitle({ delta: 1, kind: 'fix', reason: '', after: 11 }), 'Corrected +1');
+});
+
+test('history, build 2: newest first by the day of each move, balances worked out in that order; the days offered start on the day the item was added', () => {
+  const D = 86_400_000;
+  const now = new Date(2026, 11, 13, 21, 0).getTime();
+  const added = new Date(2026, 11, 13, 19, 0).getTime();
+  const mv = (o) => ({ id: o.id, itemId: 'w', countId: null, reason: '', ...o });
+  // Brian's build 1 rows: started with 300 today, 7 out typed after it but dated yesterday.
+  const lines = S.historyByTime([mv({ id: 'b', t: now - D, delta: -7, kind: 'out', after: 293, createdAt: now }), mv({ id: 'a', t: added, delta: 300, kind: 'start', after: 300, createdAt: added })], 293);
+  assert.deepEqual(lines.map((m) => m.id), ['a', 'b'], 'by date: the yesterday row is below today');
+  // The days: added this evening, so only Today; added three days ago, Today back to that day; never more than seven.
+  assert.deepEqual(S.moveDays(now, added).map((d) => d.back), [0]);
+  assert.deepEqual(S.moveDays(now, now - 3 * D).map((d) => d.back), [0, 1, 2, 3]);
+  assert.equal(S.moveDays(now, now - 40 * D).length, 7);
+  // On the added day the time is after "Started with", never before it, and never after now.
+  const early = new Date(2026, 11, 10, 22, 0).getTime();
+  const days = S.moveDays(now, early);
+  assert.equal(days.at(-1).back, 3);
+  assert.equal(days.at(-1).t, early + 1);
+  assert.equal(days[0].t, now);
+  // Counts and corrections set the number outright, so nothing is dated before the last one.
+  assert.equal(S.earliestMoveTime(added, [{ kind: 'out', t: now }, { kind: 'count', t: added + 5 }]), added + 5);
+  assert.equal(S.earliestMoveTime(added, [{ kind: 'in', t: added + 9 }]), added);
+  // A back-dated out: only what was on hand that day, and no later day below 0.
+  const h = [mv({ id: 's', t: now - 5 * D, delta: 5, kind: 'start', after: 5, createdAt: now - 5 * D }), mv({ id: 'i', t: now - D, delta: 20, kind: 'in', after: 25, createdAt: now })];
+  assert.equal(S.backdatedOutWhy(h, 25, now - 2 * D, 6, 'box'), 'Only 5 boxes on hand that day.');
+  assert.equal(S.backdatedOutWhy(h, 25, now - 2 * D, 5, 'box'), null);
+  assert.equal(S.backdatedOutWhy(h, 25, now, 25, 'box'), null);
+  const h2 = [...h, mv({ id: 'o', t: now - 1000, delta: -24, kind: 'out', after: 1, createdAt: now })];
+  assert.equal(S.backdatedOutWhy(h2, 1, now - 2 * D, 3, 'box'), 'Later moves leave only 1 box. Pick a later day.');
 });
 
 // ---------- low stock ----------
@@ -413,6 +444,24 @@ test('plans: Yearly first and preselected, then Weekly, then Lifetime; the discl
   assert.match(d, /Weekly \$4\.99\/week is an auto-renewing subscription billed once a week until cancelled\./);
   assert.match(d, /Lifetime \$49\.99 is a one-time purchase/);
   assert.equal(O.trialLabelFrom({ price: 0, periodNumberOfUnits: 3, periodUnit: 'DAY' }, false), null, 'no trial words when this Apple ID can not get it');
+});
+
+test('trial wording, build 2: a one week trial reads 7 days everywhere, beside 3 days free on Weekly', () => {
+  const week = { price: 0, periodNumberOfUnits: 1, periodUnit: 'WEEK' };
+  assert.equal(O.trialLength(week), '7 days');
+  assert.equal(O.trialLength({ ...week, periodNumberOfUnits: 2 }), '14 days');
+  assert.equal(O.trialLength({ price: 0, periodNumberOfUnits: 7, periodUnit: 'DAY' }), '7 days');
+  assert.equal(O.trialLength({ price: 0, periodNumberOfUnits: 1, periodUnit: 'DAY' }), '1 day');
+  assert.equal(O.trialLength({ price: 0, periodNumberOfUnits: 1, periodUnit: 'MONTH' }), '1 month');
+  assert.equal(O.trialLabelFrom(week, true), '7 days free');
+  // Every place the length is said takes it from trialLength: the trial screen, the plan line and the onboarding headline.
+  const intro = readFileSync(new URL('../src/screens/Intro.tsx', import.meta.url), 'utf8');
+  assert.match(intro, /title=\{`Try Pro free for \$\{offer\.length\}\.`\}/);
+  assert.match(intro, /label=\{`After \$\{offer\.length\}`\}/);
+  const pw = readFileSync(new URL('../src/screens/Paywall.tsx', import.meta.url), 'utf8');
+  assert.match(pw, /`Start with \$\{selectedTrial\}\. \$\{copy\.line\}`/);
+  assert.match(pw, /`\$\{yearlyTrial\}, then \$\{p\.product\.priceString\} a year`/);
+  assert.doesNotMatch(pw + intro, /week free|1 week/);
 });
 
 // ---------- samples ----------

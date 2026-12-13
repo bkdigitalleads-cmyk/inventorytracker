@@ -20,11 +20,19 @@ export interface IntroLike {
   periodUnit: string;
 }
 
-/** "3 days" for a free trial, or null when the intro offer is not free. */
+/**
+ * "3 days" for a free trial, or null when the intro offer is not free.
+ * Weeks read as days (build 2): a one week trial is "7 days", to sit
+ * beside "3 days free" on Weekly. Months and years stay as they are.
+ */
 export function trialLength(intro: IntroLike | null | undefined): string | null {
   if (!intro || intro.price !== 0 || !(intro.periodNumberOfUnits > 0)) return null;
-  const n = intro.periodNumberOfUnits;
-  const unit = intro.periodUnit.toLowerCase();
+  let n = intro.periodNumberOfUnits;
+  let unit = intro.periodUnit.toLowerCase();
+  if (unit === 'week') {
+    n *= 7;
+    unit = 'day';
+  }
   return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 

@@ -52,10 +52,10 @@ async function freshDb() {
 let n = 0;
 const newItem = (over = {}) => ({ id: `i${++n}`, name: 'Paper cups', qty: 10, unit: 'each', photo: null, code: null, location: '', category: '', cost: null, price: null, reorderAt: null, notes: '', sample: false, createdAt: T0, updatedAt: T0, ...over });
 
-test('database: one migration; an item saved with its start movement; an edit that changes the quantity is recorded as a correction', async () => {
+test('database: two migrations; an item saved with its start movement; an edit that changes the quantity is recorded as a correction', async () => {
   const db = await freshDb();
-  assert.equal(Sch.MIGRATIONS.length, 1);
-  assert.equal((await db.get('PRAGMA user_version')).user_version, 1);
+  assert.equal(Sch.MIGRATIONS.length, 2);
+  assert.equal((await db.get('PRAGMA user_version')).user_version, 2);
   const it = await repo.saveItem(db, newItem({ name: '  Paper   cups ', qty: 12, code: ' 036000291452 ' }), T0);
   assert.equal(it.name, 'Paper cups');
   assert.equal(it.code, '036000291452');
@@ -71,7 +71,7 @@ test('database: one migration; an item saved with its start movement; an edit th
 
 test('database: stock in and out with a date and a reason, kept as history; out never past what is on hand', async () => {
   const db = await freshDb();
-  const it = await repo.saveItem(db, newItem({ qty: 10, unit: 'box' }), T0);
+  const it = await repo.saveItem(db, newItem({ qty: 10, unit: 'box', createdAt: T0 - 3 * 86_400_000 }), T0 - 3 * 86_400_000);
   const yesterday = T0 - 86_400_000;
   const r1 = await repo.moveStock(db, { itemId: it.id, dir: 'in', amount: 24, t: yesterday, reason: 'Received', now: T0 });
   assert.equal(r1.ok, true);
@@ -85,6 +85,57 @@ test('database: stock in and out with a date and a reason, kept as history; out 
   assert.deepEqual(h.map((m) => [m.kind, m.delta, m.reason, m.after]), [['out', -4, '', 30], ['in', 24, 'Received', 34], ['start', 10, '', 10]]);
   assert.equal(h[1].t, yesterday, 'the date the person picked');
   assert.equal((await repo.moveStock(db, { itemId: 'nope', dir: 'in', amount: 1, t: T0, reason: '', now: T0 })).ok, false);
+});
+
+test('database, build 2: Brian\'s case. Added today with 300, 7 out dated Yesterday: the move sits after "Started with" on the added day, and the balances read 300, then 293', async () => {
+  const db = await freshDb();
+  const added = T0 - 2 * 3_600_000;
+  const it = await repo.saveItem(db, newItem({ name: 'Water', qty: 300, unit: 'bottle', createdAt: added }), added);
+  const r = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 7, t: T0 - 86_400_000, reason: 'Used', now: T0 });
+  assert.equal(r.ok, true);
+  assert.equal(r.move.t, added + 1, 'never before the item was added');
+  const h = await repo.history(db, it.id);
+  assert.deepEqual(h.map((m) => [m.kind, m.delta, m.after]), [['out', -7, 293], ['start', 300, 300]]);
+});
+
+test('database, build 2: history follows the day of each move, not the order typed; every balance follows from the one below; a back-dated out never leaves a day below 0', async () => {
+  const db = await freshDb();
+  const D = 86_400_000;
+  const it = await repo.saveItem(db, newItem({ qty: 5, unit: 'box', createdAt: T0 - 5 * D }), T0 - 5 * D);
+  // Typed today, in this order: 10 in today, then 3 out dated 3 days ago, then 20 in dated yesterday.
+  await repo.moveStock(db, { itemId: it.id, dir: 'in', amount: 10, t: T0, reason: 'Received', now: T0 });
+  await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 3, t: T0 - 3 * D, reason: 'Sold', now: T0 + 1 });
+  await repo.moveStock(db, { itemId: it.id, dir: 'in', amount: 20, t: T0 - D, reason: 'Received', now: T0 + 2 });
+  const h = await repo.history(db, it.id);
+  assert.deepEqual(h.map((m) => [m.kind, m.delta, m.after]), [['in', 10, 32], ['in', 20, 22], ['out', -3, 2], ['start', 5, 5]]);
+  for (let i = 0; i + 1 < h.length; i++) assert.equal(h[i].after, h[i + 1].after + h[i].delta);
+  assert.equal(h[0].after, (await repo.getItem(db, it.id)).qty, 'the top line is what is on hand');
+  // 32 on hand now. Four days back there were 5, but the 3 sold after leave 2, so 4 out dated then is refused; so is 6; dated today it is fine.
+  const r = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 4, t: T0 - 4 * D, reason: '', now: T0 + 3 });
+  assert.deepEqual(r, { ok: false, why: 'Later moves leave only 2 boxes. Pick a later day.' });
+  assert.deepEqual(await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 6, t: T0 - 4 * D, reason: '', now: T0 + 3 }), { ok: false, why: 'Only 5 boxes on hand that day.' });
+  const r2 = await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 4, t: T0 - 2 * D, reason: '', now: T0 + 3 });
+  assert.deepEqual(r2, { ok: false, why: 'Only 2 boxes on hand that day.' });
+  assert.equal((await repo.moveStock(db, { itemId: it.id, dir: 'out', amount: 4, t: T0 + 3, reason: '', now: T0 + 3 })).ok, true);
+});
+
+test('database, build 2: a build 1 database with a move dated before its item was added is fixed by migration 2; nothing else changes', async () => {
+  const db = nodeDb();
+  await db.exec(Sch.MIGRATIONS[0]);
+  await db.exec('PRAGMA user_version = 1');
+  const added = T0 - 3_600_000;
+  const it = await repo.saveItem(db, newItem({ qty: 300, createdAt: added }), added);
+  const other = await repo.saveItem(db, newItem({ name: 'Other', qty: 4, createdAt: T0 - 9 * 86_400_000 }), T0 - 9 * 86_400_000);
+  // As build 1 wrote them: 7 out dated yesterday on an item added today, and a fine back-dated move on an older item.
+  await db.run("INSERT INTO movements (id, item_id, t, delta, kind, reason, after, count_id, created_at) VALUES ('m1', ?, ?, -7, 'out', 'Used', 293, NULL, ?)", [it.id, T0 - 86_400_000, T0]);
+  await db.run("UPDATE items SET qty = 293 WHERE id = ?", [it.id]);
+  await db.run("INSERT INTO movements (id, item_id, t, delta, kind, reason, after, count_id, created_at) VALUES ('m2', ?, ?, 2, 'in', '', 6, NULL, ?)", [other.id, T0 - 2 * 86_400_000, T0]);
+  await db.run("UPDATE items SET qty = 6 WHERE id = ?", [other.id]);
+  assert.equal(await Sch.migrate(db), 2);
+  assert.equal((await db.get("SELECT t FROM movements WHERE id = 'm1'")).t, added + 1);
+  assert.equal((await db.get("SELECT t FROM movements WHERE id = 'm2'")).t, T0 - 2 * 86_400_000, 'a move after its item was added keeps its date');
+  assert.deepEqual((await repo.history(db, it.id)).map((m) => [m.kind, m.after]), [['out', 293], ['start', 300]]);
+  assert.deepEqual((await repo.history(db, other.id)).map((m) => [m.kind, m.after]), [['in', 6], ['start', 4]]);
 });
 
 test('database: find by code matches UPC-A and EAN-13 forms and typed SKUs', async () => {

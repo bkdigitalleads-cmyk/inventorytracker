@@ -66,6 +66,17 @@ export const MIGRATIONS: string[] = [
     lines TEXT NOT NULL DEFAULT '[]'
   );
   `,
+  // 2: 1.0.0 build 2. History is now in the order of each move's date
+  // (src/stock.ts historyByTime). Build 1 let a stock in or out be dated
+  // before the day its item was added; such a move now moves to just after
+  // the item was added, so "Started with" stays the first line and every
+  // balance reads right. Nothing else changes.
+  `
+  UPDATE movements
+  SET t = (SELECT i.created_at FROM items i WHERE i.id = movements.item_id) + 1
+  WHERE kind IN ('in', 'out')
+    AND t < (SELECT i.created_at FROM items i WHERE i.id = movements.item_id);
+  `,
 ];
 
 /** Runs every migration this database has not had yet, each in its own transaction. Returns the version it ends at. */

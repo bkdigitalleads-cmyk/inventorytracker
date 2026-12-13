@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useTheme, space, type } from '../theme';
+import { Alert, Image, StyleSheet, Text, View } from 'react-native';
+import { useTheme, space, type, fonts } from '../theme';
 import { useData } from '../data';
 import { useApp } from '../state';
 import { checkItem, distinct, formatQty, newId, parseQty, UNITS, type Item } from '../stock';
 import { moneyPlain, parseMoney } from '../money';
 import { addPhoto, deletePhoto, photoUri } from '../photos';
-import { Bar, Choice, Entry, Go, Hint, Key, Label, Plain, Press, type Work } from '../ui/Shelf';
+import { Bar, Choice, Entry, FormScroll, Go, Hint, Key, Label, Plain, Press, type Work } from '../ui/Shelf';
 import { savedHaptic } from '../ui/motion';
 
 /**
@@ -117,9 +117,10 @@ export default function EditItem({ id, code: scanned, onBack, onSaved, onScanCod
   const unitOptions = (UNITS.includes(unit) ? UNITS : [unit, ...UNITS]).map((u) => ({ id: u, label: u }));
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <Bar theme={theme} onBack={onBack} backLabel="Cancel" title={existing ? 'Edit item' : 'New item'} />
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+      {/* The focused field scrolls fully above the keyboard (FormScroll, build 2). */}
+      <FormScroll contentContainerStyle={styles.scroll}>
         <Entry theme={theme} label="Name" value={name} onChangeText={setName} placeholder="Like Paper cups 12 oz" maxLength={80} autoFocus={!existing && !scanned} returnKeyType="next" />
         <View style={styles.two}>
           <View style={{ flex: 1 }}>
@@ -140,6 +141,7 @@ export default function EditItem({ id, code: scanned, onBack, onSaved, onScanCod
           value={code}
           onChangeText={setCode}
           placeholder="Scan it or type it"
+          style={{ fontFamily: fonts.code }}
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={120}
@@ -171,8 +173,8 @@ export default function EditItem({ id, code: scanned, onBack, onSaved, onScanCod
         <Entry theme={theme} label="Notes" value={notes} onChangeText={setNotes} placeholder="Supplier, size, anything" multiline maxLength={1000} style={{ minHeight: 90, textAlignVertical: 'top' }} />
         <Go theme={theme} label="Save item" onPress={save} why={why} work={work} />
         {existing ? <Plain theme={theme} label="Delete item" icon="trash" danger onPress={remove} /> : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScroll>
+    </View>
   );
 }
 
