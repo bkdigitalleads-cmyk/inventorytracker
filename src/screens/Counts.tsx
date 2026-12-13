@@ -13,7 +13,7 @@ import { Bin, Go, Head, Hint, Label, Line, Plain, Sheet } from '../ui/Shelf';
 export default function Counts({ onCount, onRecord }: { onCount: () => void; onRecord: (id: string) => void }) {
   const theme = useTheme();
   const data = useData();
-  const { isPro, askPro } = useApp();
+  const { isPro, askPro, say } = useApp();
   const [choosing, setChoosing] = useState(false);
   const loc = data.locale.tag;
   const places = useMemo(() => distinct(data.items.map((i) => i.location)), [data.items]);
@@ -28,8 +28,13 @@ export default function Counts({ onCount, onRecord }: { onCount: () => void; onR
 
   const start = async (location: string) => {
     setChoosing(false);
-    await data.startCount(location);
-    onCount();
+    try {
+      await data.startCount(location);
+      onCount();
+    } catch {
+      // A tap never ends in nothing.
+      say('The count did not start. Try again.');
+    }
   };
 
   const discard = () =>

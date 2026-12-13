@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Keyboard, Linking, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PurchasesOffering, PurchasesPackage } from 'react-native-purchases';
 import { useTheme, radius, space, type, Theme } from '../theme';
@@ -12,13 +12,16 @@ import { cancelTrialReminder, scheduleTrialReminderIfTrial } from '../reminder';
 import { disclosureText, planOrder, planTitle, planTypeOf, preselect, yearlySavingPct, type PlanType } from '../offer';
 import { TERMS_URL } from '../links';
 import Icon, { type IconName } from '../ui/Icon';
-import { Go, Key, Press, type Work } from '../ui/Shelf';
-import { MODAL_ANIMATION, savedHaptic } from '../ui/motion';
+import { Go, Key, Plain, Press, type Work } from '../ui/Shelf';
+import { COVER_FADE_MS, savedHaptic } from '../ui/motion';
+import { withTimeout } from '../proGate';
 
 /** On the first-launch upgrade screen the close button appears after this delay. */
 const ONBOARDING_CLOSE_DELAY_MS = 3000;
 /** Text in the pinned bar grows at most this much with large Dynamic Type, so Continue stays on screen. */
 const BAR_TEXT_SCALE = 1.3;
+/** How long the upgrade screen waits for the App Store before it says so (and offers Try again). */
+const STORE_WAIT_MS = 10000;
 
 /** The headline and one line, by why the upgrade screen opened. */
 export const REASON: Record<PaywallReason, { title: string; line: string }> = {
@@ -48,6 +51,12 @@ const FEATURES: { icon: IconName; title: string; sub: string }[] = [
  * Weekly, then Lifetime), Continue and the legal lines sit in a bar pinned
  * outside the scroll area. Prices and trial lengths come from StoreKit.
  * Restore on both.
+ *
+ * Build 2: a cover drawn inside the app, not an iOS modal. In build 1 a
+ * modal that iOS refused to show (another sheet still closing) stayed
+ * "open" with nothing on screen, and every locked tap after it did
+ * nothing. A cover is only a state change, so a locked tap always shows
+ * it. It must be mounted after everything it covers (App.tsx).
  */
 export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan = null }: { privacyUrl: string; onboarding?: boolean; trialPlan?: PlanType | null }) {
   const theme = useTheme();
@@ -65,6 +74,22 @@ export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan
   const [work, setWork] = useState<Work>('idle');
   const [restoring, setRestoring] = useState(false);
   const [canClose, setCanClose] = useState(!onboarding);
+  const [attempt, setAttempt] = useState(0);
+  const [mounted, setMounted] = useState(visible);
+  const fade = useRef(new Animated.Value(visible ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      Keyboard.dismiss();
+      setMounted(true);
+      Animated.timing(fade, { toValue: 1, duration: COVER_FADE_MS, useNativeDriver: true }).start();
+      return;
+    }
+    Animated.timing(fade, { toValue: 0, duration: COVER_FADE_MS, useNativeDriver: true }).start();
+    // Gone after the fade by the clock, not by the animation's callback, so a closed cover never stays mounted (it would hide the app from VoiceOver).
+    const t = setTimeout(() => setMounted(false), COVER_FADE_MS + 60);
+    return () => clearTimeout(t);
+  }, [visible, fade]);
 
   useEffect(() => {
     if (!visible) return;
@@ -77,18 +102,25 @@ export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan
 
   useEffect(() => {
     if (!visible) return;
+    let live = true;
     setLoading(true);
     (async () => {
-      const off = await getOffering();
+      // Never wait forever: a slow or silent store ends in the plain message and Try again.
+      const off = await withTimeout(getOffering(), STORE_WAIT_MS, null);
+      const eligible = await withTimeout(getTrialEligibleIds(off?.availablePackages ?? []), STORE_WAIT_MS, new Set<string>());
+      if (!live) return;
       setOffering(off);
-      setTrialEligible(await getTrialEligibleIds(off?.availablePackages ?? []));
+      setTrialEligible(eligible);
       const pkgs = (off?.availablePackages ?? []).filter((p) => planTypeOf(p.packageType) != null);
       const pick = preselect(pkgs.map((p) => p.packageType), onboarding, trialPlan);
       setSelected(pkgs.find((p) => p.packageType === pick) ?? null);
       setLoading(false);
       setTimeout(() => scrollRef.current?.flashScrollIndicators(), 500);
     })();
-  }, [visible, onboarding, trialPlan]);
+    return () => {
+      live = false;
+    };
+  }, [visible, onboarding, trialPlan, attempt]);
 
   const close = () => {
     if (canClose && work !== 'busy') hidePaywall();
@@ -159,8 +191,15 @@ export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan
   // Trial wording in the headline only on the onboarding screen, and only for a plan this Apple ID can try.
   const sub = onboarding && selectedTrial ? `Start with ${selectedTrial}. ${copy.line}` : copy.line;
 
+  if (!mounted) return null;
   return (
-    <Modal visible={visible} animationType={MODAL_ANIMATION} presentationStyle="fullScreen" onRequestClose={close}>
+    <Animated.View
+      style={[StyleSheet.absoluteFill, styles.cover, { opacity: fade }]}
+      pointerEvents={visible ? 'auto' : 'none'}
+      accessibilityViewIsModal={visible}
+      accessibilityElementsHidden={!visible}
+      testID="paywall"
+    >
       <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
         {/* Holds its space while hidden so nothing jumps when the close button appears. */}
         <View style={[styles.closeRow, { opacity: canClose ? 1 : 0 }]} accessibilityElementsHidden={!canClose} importantForAccessibility={canClose ? 'auto' : 'no-hide-descendants'}>
@@ -197,9 +236,12 @@ export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan
           {loading ? (
             <ActivityIndicator style={{ marginVertical: space.xl }} color={theme.inkSoft} />
           ) : packages.length === 0 || !isBillingAvailable() ? (
-            <Text maxFontSizeMultiplier={BAR_TEXT_SCALE} style={[type.body, { color: theme.inkSoft, textAlign: 'center', marginVertical: space.l }]}>
-              The App Store did not answer. Try again in a minute.
-            </Text>
+            <View style={{ gap: space.s, marginVertical: space.s }}>
+              <Text maxFontSizeMultiplier={BAR_TEXT_SCALE} style={[type.body, { color: theme.inkSoft, textAlign: 'center' }]}>
+                The App Store did not answer. Check the connection and try again.
+              </Text>
+              <Plain theme={theme} label="Try again" onPress={() => setAttempt((n) => n + 1)} />
+            </View>
           ) : (
             <View style={{ gap: space.s }} accessibilityRole="radiogroup">
               {packages.map((p) => {
@@ -282,7 +324,7 @@ export default function PaywallModal({ privacyUrl, onboarding = false, trialPlan
           </View>
         </View>
       </View>
-    </Modal>
+    </Animated.View>
   );
 }
 
@@ -306,6 +348,8 @@ function Radio({ theme, on }: { theme: Theme; on: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  // Above every screen, tab bar, toast and sheet drawn in the app; the Face ID cover (LockGate) is mounted after it and stays on top.
+  cover: { zIndex: 100 },
   container: { flex: 1 },
   closeRow: { alignItems: 'flex-end', paddingHorizontal: space.s },
   scroll: { paddingHorizontal: space.xl, paddingBottom: space.xl },

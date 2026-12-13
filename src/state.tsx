@@ -5,6 +5,7 @@ import { syncTrialReminder } from './reminder';
 import { hasSandboxPro } from './testing';
 import { kvGet, kvSet } from './store';
 import type { PaywallReason } from './gates';
+import { createProGate } from './proGate';
 
 export const ONBOARDED_KEY = 'flag.onboarded';
 /** Test builds only: Pro is ignored on this phone while this is on. */
@@ -34,7 +35,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [sandbox, setSandbox] = useState(false);
   const [actFree, setActFreeState] = useState(false);
   const [paywall, setPaywall] = useState<PaywallReason | null>(null);
-  const resolver = useRef<((v: boolean) => void) | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -98,22 +98,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const proRef = useRef(isPro);
   proRef.current = isPro;
 
-  const askPro = useCallback((reason: PaywallReason) => {
-    if (proRef.current) return Promise.resolve(true);
-    resolver.current?.(false);
-    return new Promise<boolean>((resolve) => {
-      resolver.current = resolve;
-      setPaywall(reason);
-    });
-  }, []);
-
-  const hidePaywall = useCallback(() => {
-    setPaywall(null);
-    const r = resolver.current;
-    resolver.current = null;
-    // After the purchase sets Pro, on the next tick.
-    setTimeout(() => r?.(proRef.current), 0);
-  }, []);
+  // src/proGate.ts: every locked tap shows the upgrade screen, and a newer tap
+  // answers an older one, so no tap can wait on a screen that never opened.
+  const gate = useRef(createProGate<PaywallReason>({ isPro: () => proRef.current, show: setPaywall })).current;
+  const askPro = useCallback((reason: PaywallReason) => gate.ask(reason), [gate]);
+  const hidePaywall = useCallback(() => gate.closed(), [gate]);
 
   const setIsPro = useCallback(
     (v: boolean) => {

@@ -100,6 +100,75 @@ test('the upgrade screen opens on item 26, a second PDF or any CSV, a second cou
   for (const w of ['pdfWork', 'printWork', 'csvWork']) assert.match(ex, new RegExp(`work=\\{${w}\\}`));
 });
 
+test('build 2: a locked tap always shows the upgrade screen, even after one that never appeared; it always closes; Pro answers at once', async () => {
+  const P = await import('../src/proGate.ts');
+  let pro = false;
+  const shown = [];
+  const gate = P.createProGate({ isPro: () => pro, show: (r) => shown.push(r) });
+  // Build 1 on Brian's phone: the first ask's screen never appeared, so nobody closed it.
+  const stuck = gate.ask('items');
+  assert.equal(gate.open, 'items');
+  // The next locked tap (Start a count) still shows the screen, with its own reason, and the stuck tap gets its answer.
+  const second = gate.ask('count');
+  assert.equal(gate.open, 'count');
+  assert.deepEqual(shown, ['items', 'count']);
+  assert.equal(await stuck, false);
+  // Every reason shows, in turn.
+  for (const r of ['pdf', 'csv', 'value', 'lock', 'pro']) {
+    gate.ask(r);
+    assert.equal(gate.open, r);
+  }
+  assert.equal(await second, false);
+  // Closing answers the tap that opened it, after a purchase has had its tick to set Pro.
+  const last = gate.ask('lock');
+  pro = true;
+  gate.closed();
+  assert.equal(gate.open, null);
+  assert.equal(shown.at(-1), null);
+  assert.equal(await last, true);
+  // With Pro, no screen.
+  const n = shown.length;
+  assert.equal(await gate.ask('csv'), true);
+  assert.equal(shown.length, n);
+  // A store that never answers ends in the fallback; one that throws too.
+  assert.equal(await P.withTimeout(new Promise(() => {}), 20, null), null);
+  assert.equal(await P.withTimeout(Promise.reject(new Error('x')), 1000, 'none'), 'none');
+  assert.equal(await P.withTimeout(Promise.resolve('plans'), 1000, null), 'plans');
+});
+
+test('build 2: the upgrade screen is a cover drawn in the app (no iOS modal to refuse it), mounted last and outside the padded views, and it never waits on the store forever', () => {
+  const pw = read('src/screens/Paywall.tsx');
+  assert.doesNotMatch(pw, /<Modal\b/);
+  assert.doesNotMatch(pw, /\bModal\b.*from 'react-native'/);
+  assert.match(pw, /StyleSheet\.absoluteFill, styles\.cover/);
+  assert.match(pw, /accessibilityViewIsModal=\{visible\}/);
+  assert.match(pw, /withTimeout\(getOffering\(\), STORE_WAIT_MS, null\)/);
+  assert.match(pw, /label="Try again"/);
+  const st = read('src/state.tsx');
+  assert.match(st, /createProGate<PaywallReason>/);
+  assert.match(st, /askPro = useCallback\(\(reason: PaywallReason\) => gate\.ask\(reason\)/);
+  const app = read('App.tsx');
+  // Both branches: the cover is the last child of the outer view, after the padded one.
+  assert.match(app, /<\/View>\s*<PaywallModal privacyUrl=\{PRIVACY_URL\} onboarding trialPlan=\{trialPlan\} \/>\s*<\/View>\s*\);/);
+  assert.match(app, /<\/View>\s*\{\/\*[^*]*\*\/\}\s*<PaywallModal privacyUrl=\{PRIVACY_URL\} \/>\s*<\/View>\s*\);/);
+  assert.equal((app.match(/<PaywallModal /g) ?? []).length, 2);
+  // The Face ID cover is drawn after the app, so it stays above the upgrade screen.
+  assert.match(app, /<LockGate>\s*<Shell \/>\s*<\/LockGate>/);
+  // Every gate site, and nothing between a locked tap and askPro.
+  const sites = [
+    ['App.tsx', "askPro('items')"],
+    ['App.tsx', "askPro('pro')"],
+    ['src/screens/Counts.tsx', "askPro('count')"],
+    ['src/screens/Export.tsx', "askPro('pdf')"],
+    ['src/screens/Export.tsx', "askPro('csv')"],
+    ['src/screens/StockList.tsx', "onPress={() => askPro('value')}"],
+    ['src/screens/ItemScreen.tsx', "onPress={() => askPro('value')}"],
+    ['src/screens/Settings.tsx', "askPro('lock')"],
+    ['src/screens/Settings.tsx', "onPress={() => askPro('pro')}"],
+  ];
+  for (const [f, s] of sites) assert.ok(read(f).includes(s), `${f}: ${s}`);
+});
+
 test('the free plan: 25 items, the first count, the first PDF; value, CSV and lock with Pro', () => {
   assert.equal(G.FREE_ITEMS, 25);
   assert.equal(G.canAddItem(false, 24), true);

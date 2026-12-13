@@ -172,19 +172,22 @@ function Shell() {
   }
 
   if (!onboarded) {
+    // The upgrade screen is a cover drawn in the app (Paywall.tsx): mounted last, outside the padded view, so it covers everything.
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
-        <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-        {step === 'intro' ? (
-          <Intro onDone={() => setStep('trial')} />
-        ) : (
-          <TrialSteps
-            onDone={(plan) => {
-              setTrialPlan(plan);
-              openOnboardingPaywall();
-            }}
-          />
-        )}
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <View style={{ flex: 1, paddingTop: insets.top }}>
+          <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+          {step === 'intro' ? (
+            <Intro onDone={() => setStep('trial')} />
+          ) : (
+            <TrialSteps
+              onDone={(plan) => {
+                setTrialPlan(plan);
+                openOnboardingPaywall();
+              }}
+            />
+          )}
+        </View>
         <PaywallModal privacyUrl={PRIVACY_URL} onboarding trialPlan={trialPlan} />
       </View>
     );
@@ -265,61 +268,64 @@ function Shell() {
   const lowCount = lowItems(data.items).length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
-      <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-      <View style={{ flex: 1 }}>
-        <View style={[StyleSheet.absoluteFill, stack.length > 0 && styles.hidden]}>{tabBody}</View>
-        {stack.map((o, i) => {
-          const isTop = i === stack.length - 1;
-          return (
-            <View key={o.key} style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }, !isTop && styles.hidden]} importantForAccessibility={isTop ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!isTop}>
-              {render(o, isTop)}
-            </View>
-          );
-        })}
-      </View>
-      {stack.length === 0 ? <Tabs theme={theme} tab={tab} onTab={setTab} onScan={scan} low={lowCount} /> : null}
-      <Toast theme={theme} text={notice} top={insets.top} />
-      <ScanResult
-        found={found}
-        onClose={() => setFound(null)}
-        onOpen={(id) => {
-          setFound(null);
-          swap({ name: 'item', id });
-        }}
-        onMove={(id, dir) => {
-          setFound(null);
-          swap({ name: 'item', id, move: dir });
-        }}
-        onAdd={(code) => {
-          setFound(null);
-          addItem(code, true);
-        }}
-      />
-      <PaywallModal privacyUrl={PRIVACY_URL} />
-      <Sheet theme={theme} visible={claim} onClose={() => setClaim(false)} title="Inventory is free to use.">
-        <View style={{ gap: space.l, paddingBottom: space.s }}>
-          <Hint theme={theme} style={{ fontSize: 17, lineHeight: 23 }}>
-            Up to {FREE_ITEMS} items, stock in and out, the low stock list, scanning, search, your first count and your first PDF. Pro adds the rest whenever you need it.
-          </Hint>
-          <Go
-            theme={theme}
-            label="Add your first item"
-            onPress={() => {
-              setClaim(false);
-              addItem();
-            }}
-          />
-          <Plain
-            theme={theme}
-            label="Try it with sample items"
-            onPress={() => {
-              setClaim(false);
-              data.addSample().then(() => say('Ten sample items added.'));
-            }}
-          />
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+        <View style={{ flex: 1 }}>
+          <View style={[StyleSheet.absoluteFill, stack.length > 0 && styles.hidden]}>{tabBody}</View>
+          {stack.map((o, i) => {
+            const isTop = i === stack.length - 1;
+            return (
+              <View key={o.key} style={[StyleSheet.absoluteFill, { backgroundColor: theme.bg }, !isTop && styles.hidden]} importantForAccessibility={isTop ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!isTop}>
+                {render(o, isTop)}
+              </View>
+            );
+          })}
         </View>
-      </Sheet>
+        {stack.length === 0 ? <Tabs theme={theme} tab={tab} onTab={setTab} onScan={scan} low={lowCount} /> : null}
+        <Toast theme={theme} text={notice} top={insets.top} />
+        <ScanResult
+          found={found}
+          onClose={() => setFound(null)}
+          onOpen={(id) => {
+            setFound(null);
+            swap({ name: 'item', id });
+          }}
+          onMove={(id, dir) => {
+            setFound(null);
+            swap({ name: 'item', id, move: dir });
+          }}
+          onAdd={(code) => {
+            setFound(null);
+            addItem(code, true);
+          }}
+        />
+        <Sheet theme={theme} visible={claim} onClose={() => setClaim(false)} title="Inventory is free to use.">
+          <View style={{ gap: space.l, paddingBottom: space.s }}>
+            <Hint theme={theme} style={{ fontSize: 17, lineHeight: 23 }}>
+              Up to {FREE_ITEMS} items, stock in and out, the low stock list, scanning, search, your first count and your first PDF. Pro adds the rest whenever you need it.
+            </Hint>
+            <Go
+              theme={theme}
+              label="Add your first item"
+              onPress={() => {
+                setClaim(false);
+                addItem();
+              }}
+            />
+            <Plain
+              theme={theme}
+              label="Try it with sample items"
+              onPress={() => {
+                setClaim(false);
+                data.addSample().then(() => say('Ten sample items added.'));
+              }}
+            />
+          </View>
+        </Sheet>
+      </View>
+      {/* Last, outside the padded view: the upgrade screen covers every screen above (Paywall.tsx). */}
+      <PaywallModal privacyUrl={PRIVACY_URL} />
     </View>
   );
 }
