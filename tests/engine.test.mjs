@@ -247,6 +247,9 @@ test('build 2 screens: the amount centered in its box at every size, the focused
   assert.match(mv, /moveDays\(now, earliest\)/);
   assert.match(mv, /earliestMoveTime\(item\.createdAt, moves\)/);
   assert.match(mv, /setRefused\(res\.why\)/);
+  // Build 3: the short day row says why, under the choices.
+  assert.match(mv, /moveDaysNote\(Date\.now\(\), item\.createdAt, moves\)/);
+  assert.match(mv, /\{daysNote \? <Hint/);
   assert.match(read('src/screens/ItemScreen.tsx'), /moves=\{moves\}/);
   // New item and Edit item: one screen, a FormScroll, no KeyboardAvoidingView.
   const ed = read('src/screens/EditItem.tsx');
@@ -272,7 +275,7 @@ test('app.json: identity, iPhone only, the camera and Face ID texts only, push e
   assert.equal(app.slug, 'inventorytracker');
   assert.equal(app.ios.bundleIdentifier, 'com.bwk.inventorytracker');
   assert.equal(app.version, '1.0.0');
-  assert.equal(app.ios.buildNumber, '2', 'build 2: one more than build 1, which is on TestFlight');
+  assert.equal(app.ios.buildNumber, '3', 'build 3: one more than build 2');
   assert.equal(app.owner, 'bkdeveloper123');
   assert.equal(app.ios.supportsTablet, false);
   assert.equal(app.ios.infoPlist.LSApplicationCategoryType, 'public.app-category.business');
@@ -479,7 +482,7 @@ const pngSize = (f) => {
 };
 
 test('design: every brief screen rendered at 393x852 points (2x), light and dark (12, 17 and 18 in store state A, with B kept beside them); three icon options, Shelf picked', () => {
-  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', '22-scanner-hint', '23-scanner-focus', '24-toast-after-move', '25-history-by-date', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [n, `${n}-B-yearly-no-trial`])];
+  const need = ['01-stock-list', '02-item-history', '03-stock-in', '04-stock-out', '05-scanner', '06-scan-found', '07-count-mode', '08-count-review', '10-low-stock', '09-count-record', '11-pdf-sheet', '13-settings', '14-onboarding-1', '15-onboarding-2', '16-onboarding-3', '19-scanner-camera-off', '22-scanner-hint', '23-scanner-focus', '24-toast-after-move', '25-history-by-date', '26-day-row-added-today', '27-day-row-added-last-week', ...['12-paywall-in-app', '17-trial', '18-paywall-onboarding'].flatMap((n) => [n, `${n}-B-yearly-no-trial`])];
   for (const n of need)
     for (const s of ['light', 'dark']) {
       const f = `${ROOT}docs/design/after/${n}-${s}.png`;
