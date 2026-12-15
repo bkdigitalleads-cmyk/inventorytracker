@@ -247,9 +247,8 @@ test('build 2 screens: the amount centered in its box at every size, the focused
   assert.match(mv, /moveDays\(now, earliest\)/);
   assert.match(mv, /earliestMoveTime\(item\.createdAt, moves\)/);
   assert.match(mv, /setRefused\(res\.why\)/);
-  // Build 3: the short day row says why, under the choices.
-  assert.match(mv, /moveDaysNote\(Date\.now\(\), item\.createdAt, moves\)/);
-  assert.match(mv, /\{daysNote \? <Hint/);
+  // Build 3: no Day row when Today is the only day.
+  assert.match(mv, /\{days\.length > 1 \? \(\s*<View>\s*<Label theme=\{theme\}>Day<\/Label>/);
   assert.match(read('src/screens/ItemScreen.tsx'), /moves=\{moves\}/);
   // New item and Edit item: one screen, a FormScroll, no KeyboardAvoidingView.
   const ed = read('src/screens/EditItem.tsx');

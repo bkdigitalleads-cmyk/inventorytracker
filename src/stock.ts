@@ -181,22 +181,6 @@ export function moveDays(now: number, earliest: number, max = 7): { back: number
 }
 
 /**
- * Build 3: the line under the day choices when the rule above holds them
- * back, so a short row never looks broken. Null when all `max` days are
- * offered. It names what sets the first day: the day the item was added,
- * its last count, or the last time its quantity was corrected.
- */
-export function moveDaysNote(now: number, createdAt: number, moves: Pick<Movement, 'kind' | 't'>[], max = 7): string | null {
-  const earliest = earliestMoveTime(createdAt, moves);
-  const days = moveDays(now, earliest, max);
-  if (days.length >= max) return null;
-  const last = moves.find((m) => (m.kind === 'count' || m.kind === 'fix') && m.t === earliest && m.t > createdAt);
-  const what = !last ? 'this item was added' : last.kind === 'count' ? 'this item was counted' : 'its quantity was corrected';
-  if (days.length <= 1) return `Today only, as ${what} today.`;
-  return `No days before ${what}.`;
-}
-
-/**
  * An item's history in the order things happened: newest first by the day
  * and time of each move, then by when it was entered. Each line's "after"
  * is worked out in that order, ending at the quantity on hand, so the

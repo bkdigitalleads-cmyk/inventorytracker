@@ -2,11 +2,11 @@
 
 Newest first. One entry per commit: date, version/build, what changed and why, and how it was checked.
 
-- 2026-12-15: 1.0.0 build 3, the day row on Stock in and out (branch claude/inventory-1.0.0-build3 from main, PR, not merged; nothing built with EAS, nothing spent). app.json `ios.buildNumber` is now 3 (version stays 1.0.0), so merging the PR starts build 3.
-  - What Brian saw: on an item added today, the Day row offered only Today, with nothing to say why, and it came back the day after the item was added. That is build 2's rule (no day before the item was added, or before its last count or correction), and the rule stays as it is.
-  - Change: when the rule holds the row back, one line under it says why (src/stock.ts `moveDaysNote`, shown by src/screens/MoveSheet.tsx): "Today only, as this item was added today." on the added day, "No days before this item was added." on the days after, and the same for a count ("this item was counted") or a correction ("its quantity was corrected"). When all seven days are offered there is no line. Nothing else changes.
-  - Renders: `26-day-row-added-today` (Today and the line) and `27-day-row-added-last-week` (all seven days, no line), light and dark.
-  - Checked: `npx tsc --noEmit` clean; `npm test` 73 passing (new: added today, the next day, added last week, a count today, a correction three days ago, ins and outs ignored, no em dash; the sheet shows the line under the choices; build number 3); `npx expo export --platform ios` bundles; `npx expo config --type introspect` shows build 3, `ios.entitlements` `{}`, only NSCameraUsageDescription and NSFaceIDUsageDescription, no UIBackgroundModes, withoutPushEntitlement last. Looked at: both renders in light and dark.
+- 2026-12-15: 1.0.0 build 3, no Day row when Today is the only day (branch claude/inventory-1.0.0-build3 from main, PR, not merged; nothing built with EAS, nothing spent). app.json `ios.buildNumber` is now 3 (version stays 1.0.0), so merging the PR starts build 3.
+  - On an item added today (or counted or corrected today), Stock in and out showed a Day row with Today as its only choice. The sheet now leaves the row out when Today is the only day (src/screens/MoveSheet.tsx, `days.length > 1`); the move is dated now, as before. The row comes back the day after, with Today and Yesterday. Build 2's rule stays as it is: no day before the item was added, or before its last count or correction (src/stock.ts `moveDays`, `earliestMoveTime`, unchanged). Nothing else changes.
+  - The first commit on this branch put a line under the row instead (the brief reached here cut short); this commit replaces it with the hidden row as asked, and `moveDaysNote` is gone.
+  - Renders: `26-day-row-added-today` (no Day row) and `27-day-row-added-last-week` (all seven days), light and dark.
+  - Checked: `npx tsc --noEmit` clean; `npm test` 73 passing (new: Today only on the added day and on a count day, Today and Yesterday the next day, seven days for an item added last week; the sheet draws the Day row only when there is more than one day; build number 3); `npx expo export --platform ios` bundles; `npx expo config --type introspect` shows build 3, `ios.entitlements` `{}`, only NSCameraUsageDescription and NSFaceIDUsageDescription, no UIBackgroundModes, withoutPushEntitlement last. Looked at: both renders in light and dark.
 
 - 2026-12-13: 1.0.0 build 2, the rest of Brian's build 1 test (same branch claude/inventory-1.0.0-build2 and PR, not merged; nothing built with EAS, nothing spent). app.json `ios.buildNumber` is now 2 (version stays 1.0.0), so merging the PR starts build 2.
   - Scanner (Brian: "it would take a while and i couldn't focus"). Read from the installed expo-camera 57.0.6 (its type docs and iOS source; docs.expo.dev cannot be reached from the build machine). docs/scanning.md section 2b has the detail. The camera now opens at about 2x (zoom 0.15; expo-camera sets the zoom as the camera's maximum to that power, and the maximum differs by iPhone, so it is 1.5x to 2.2x, not exactly 2x), with a 1x and 2x switch on the picture, so the phone is held back past the main camera's closest focus. iOS keeps focusing on its own (autofocus 'off' is continuous autofocus; it was already so). A tap anywhere on the picture asks iOS to focus again, with a ring where the tap was. expo-camera has no way to choose the point, so iOS refocuses on the middle of the picture; a true tap-at-a-point would mean changing expo-camera's Swift code, which cannot be compiled or tried here. Codes were always read anywhere in the picture (expo-camera sets no region); the small frame is gone and the corners now mark the whole picture. After 4 seconds with no read, one line on the picture: "Hold it a little farther away, or tap to focus." The iOS system scanner (`launchScanner`, VisionKit) was weighed and not used: it takes over the whole screen (no typed code, Light or count mode's one-per-scan), sends a held code over and over, and is an iOS modal like the one that stuck in build 1. It stays a fallback if build 2 still struggles. What cannot be proven without the phone: whether about 2x suits Brian's iPhone and codes, whether a tap visibly refocuses, and the scan speed.
@@ -64,10 +64,11 @@ Newest first. One entry per commit: date, version/build, what changed and why, a
 
 ## TestFlight checklist (1.0.0 build 3)
 
-1. Add a new item, open it, tap Stock in: the Day row shows Today and "Today only, as this item was added today."
-2. On an item added a week or more ago with no count since: seven days, no line under them.
-3. Apply a count on an item, then Stock in on it: Today only, with "this item was counted today".
-4. Everything in the build 2 list below still holds.
+1. Add a new item, open it, tap Stock in: no Day row; Add saves it as now.
+2. The next day, the same item: the Day row is back with Today and Yesterday, nothing earlier.
+3. On an item added a week or more ago with no count since: seven days.
+4. Apply a count on an item, then Stock in on it: no Day row that day.
+5. Everything in the build 2 list below still holds.
 
 ## TestFlight checklist (1.0.0 build 2)
 

@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTheme, space, type } from '../theme';
 import { useData } from '../data';
 import { formatShortDate, formatWeekday } from '../format';
-import { backdatedOutWhy, earliestMoveTime, formatQty, IN_REASONS, OUT_REASONS, moveDays, moveDaysNote, parseQty, planMove, qtyWithUnit, unitFor, type Item, type Movement } from '../stock';
+import { backdatedOutWhy, earliestMoveTime, formatQty, IN_REASONS, OUT_REASONS, moveDays, parseQty, planMove, qtyWithUnit, unitFor, type Item, type Movement } from '../stock';
 import { Bump, Choice, Entry, Go, Hint, Label, Sheet, type Work } from '../ui/Shelf';
 import { nopeHaptic, savedHaptic } from '../ui/motion';
 
@@ -30,8 +30,6 @@ export default function MoveSheet({ item, moves, dir, onClose, onDone }: { item:
   const [refused, setRefused] = useState<string | null>(null);
   const earliest = item ? earliestMoveTime(item.createdAt, moves) : 0;
   const days = useMemo(() => dayChoices(Date.now(), earliest, loc), [loc, item?.id, earliest]);
-  // Build 3: says why the row is short (added or counted recently), so it never looks broken.
-  const daysNote = useMemo(() => (item ? moveDaysNote(Date.now(), item.createdAt, moves) : null), [item?.id, item?.createdAt, moves]);
 
   useEffect(() => {
     if (!item) return;
@@ -97,11 +95,13 @@ export default function MoveSheet({ item, moves, dir, onClose, onDone }: { item:
         <Hint theme={theme} style={{ textAlign: 'center' }}>
           {plan.ok && !why ? `${qtyWithUnit(item.qty, item.unit, loc)} on hand now, ${qtyWithUnit(plan.after, item.unit, loc)} after.` : why}
         </Hint>
-        <View>
-          <Label theme={theme}>Day</Label>
-          <Choice theme={theme} label="Day" options={days} value={day} onChange={setDay} />
-          {daysNote ? <Hint theme={theme} style={{ marginTop: space.s }}>{daysNote}</Hint> : null}
-        </View>
+        {/* Build 3: no Day row when Today is the only day (an item added or counted today); it comes back the next day. */}
+        {days.length > 1 ? (
+          <View>
+            <Label theme={theme}>Day</Label>
+            <Choice theme={theme} label="Day" options={days} value={day} onChange={setDay} />
+          </View>
+        ) : null}
         <View>
           <Label theme={theme}>Reason, if you like</Label>
           <Choice

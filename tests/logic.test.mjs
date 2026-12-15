@@ -168,26 +168,19 @@ test('history: each movement reads as a ledger line', () => {
   assert.equal(S.moveTitle({ delta: 1, kind: 'fix', reason: '', after: 11 }), 'Corrected +1');
 });
 
-test('day choices, build 3: the row keeps its rule and says why it is short', () => {
+test('day choices, build 3: the rule stays; on the day an item is added or counted, Today is the only day', () => {
   const D = 86_400_000;
   const now = new Date(2026, 11, 15, 10, 0).getTime();
-  // Added today: only Today, and a line that says why.
+  // Added today: only Today, so the sheet shows no Day row.
   const today = now - 2 * 3_600_000;
-  assert.deepEqual(S.moveDays(now, S.earliestMoveTime(today, [])).map((d) => d.back), [0]);
-  assert.equal(S.moveDaysNote(now, today, [{ kind: 'start', t: today }]), 'Today only, as this item was added today.');
-  // The next day Yesterday is back, with the line about the added day.
-  assert.deepEqual(S.moveDays(now + D, today).map((d) => d.back), [0, 1]);
-  assert.equal(S.moveDaysNote(now + D, today, [{ kind: 'start', t: today }]), 'No days before this item was added.');
-  // Added last week: all seven days, no line.
+  assert.deepEqual(S.moveDays(now, S.earliestMoveTime(today, [{ kind: 'start', t: today }])).map((d) => d.back), [0]);
+  // The next day the row comes back with Today and Yesterday, still nothing before the added day.
+  assert.deepEqual(S.moveDays(now + D, S.earliestMoveTime(today, [{ kind: 'start', t: today }])).map((d) => d.back), [0, 1]);
+  // Added last week: all seven days.
   const lastWeek = now - 7 * D;
-  assert.equal(S.moveDays(now, lastWeek).length, 7);
-  assert.equal(S.moveDaysNote(now, lastWeek, [{ kind: 'start', t: lastWeek }]), null);
-  // A count or a correction today sets the first day, and the line names it; ins and outs do not.
-  assert.equal(S.moveDaysNote(now, lastWeek, [{ kind: 'count', t: now - 60_000 }]), 'Today only, as this item was counted today.');
-  assert.equal(S.moveDaysNote(now, lastWeek, [{ kind: 'fix', t: now - 3 * D }]), 'No days before its quantity was corrected.');
-  assert.equal(S.moveDaysNote(now, lastWeek, [{ kind: 'out', t: now - 60_000 }, { kind: 'in', t: now - D }]), null);
-  // No em dashes in what is said.
-  for (const t of [today, lastWeek]) assert.doesNotMatch(String(S.moveDaysNote(now, t, [])), /\u2014/);
+  assert.equal(S.moveDays(now, S.earliestMoveTime(lastWeek, [{ kind: 'start', t: lastWeek }, { kind: 'out', t: now - D }])).length, 7);
+  // A count today: Today only again.
+  assert.deepEqual(S.moveDays(now, S.earliestMoveTime(lastWeek, [{ kind: 'count', t: now - 60_000 }])).map((d) => d.back), [0]);
 });
 
 test('history, build 2: newest first by the day of each move, balances worked out in that order; the days offered start on the day the item was added', () => {

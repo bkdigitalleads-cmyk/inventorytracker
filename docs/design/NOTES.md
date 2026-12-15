@@ -49,7 +49,7 @@ Nothing here is Barometer's or the home inventory app's: no fog background, no t
 15. `19-scanner-camera-off`: the Scan screen with camera access refused: type a code
 16. `20-empty`: the empty list; `21-stock-list-pro`: the stock list with Pro (value at cost $270.80)
 17. Build 2 (Dec 13): `22-scanner-hint`: the scanner at 2x after 4 seconds with no read, "Hold it a little farther away, or tap to focus."; `23-scanner-focus`: the focus ring where the picture was tapped; `24-toast-after-move`: the note after a stock out, under the header; `25-history-by-date`: 12 received dated Yesterday, in its place by date, the balances following from the one below. Every scene was re-rendered for build 2: numbers, money and dates have a plain zero, and codes keep the slashed zero.
-18. Build 3 (Dec 15): `26-day-row-added-today`: Stock in on an item added today, the Day row with Today only and the line "Today only, as this item was added today."; `27-day-row-added-last-week`: an item added seven days ago, all seven days and no line.
+18. Build 3 (Dec 15): `26-day-row-added-today`: Stock in on an item added today, no Day row, as Today is the only day; `27-day-row-added-last-week`: an item added seven days ago, all seven days.
 
 ## Icon
 
