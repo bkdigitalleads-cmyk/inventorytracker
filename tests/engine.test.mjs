@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 
 const O = await import('../src/offer.ts');
 const S = await import('../src/stock.ts');
@@ -452,6 +453,41 @@ test('store: description leads with outcomes; Business and Productivity; privacy
   const shots = m.slice(m.indexOf('## Screenshots')).split('\n').filter((l) => /^\d\. /.test(l));
   assert.equal(shots.length, 6);
   for (const k of ['stock list', 'count mode', 'scanner', 'low stock', 'pdf', 'history']) assert.ok(shots.some((l) => l.toLowerCase().includes(k)), k);
+});
+
+test('store screenshots: six at 1320x2868 and six at 1206x2622, the review screenshot at 1179x2556, RGB with no alpha, captions and md5s as the README and metadata say', () => {
+  const D = `${ROOT}store/screenshots/`;
+  const m = read('store/metadata.md');
+  const readme = read('store/screenshots/README.md');
+  const caps = ['Inventory Tracker', 'Count the Shelves in Minutes', 'Scan to Find Anything', 'See What Is Running Low', 'Hand Over a Clean Stock Sheet', 'Every Change, Kept'];
+  const keys = ['1-inventory-tracker', '2-count', '3-scan', '4-low', '5-sheet', '6-history'];
+  // The PNG header: width, height, 8 bits, colour type 2 (RGB, no alpha).
+  const head = (f) => {
+    const b = readFileSync(D + f);
+    assert.equal(b.toString('ascii', 12, 16), 'IHDR', f);
+    return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), depth: b[24], colour: b[25], md5: createHash('md5').update(b).digest('hex') };
+  };
+  const shots = m.slice(m.indexOf('## Screenshots')).split('\n').filter((l) => /^\d\. /.test(l));
+  const files = [];
+  for (const [tag, w, h] of [['6.9', 1320, 2868], ['6.3', 1206, 2622]]) keys.forEach((k, i) => files.push([`${tag}-${k}.png`, w, h, caps[i]]));
+  files.push(['review-upgrade-screen.png', 1179, 2556, null]);
+  for (const [f, w, h, cap] of files) {
+    const p = head(f);
+    assert.deepEqual([p.w, p.h, p.depth, p.colour], [w, h, 8, 2], f);
+    const line = readme.split('\n').find((l) => l.startsWith(`| ${f} |`));
+    assert.ok(line, `${f} in the README`);
+    assert.ok(line.includes(`| ${w}x${h} |`) && line.includes(`| ${p.md5} |`), `${f}: size and md5 in the README`);
+    if (cap) assert.ok(line.includes(`| ${cap} |`), `${f}: caption`);
+  }
+  assert.equal(readdirSync(D).filter((f) => f.endsWith('.png')).length, 13, 'nothing else in the folder');
+  // Metadata: the six captions in order, caption 1 the main keyword, each naming its two files; the review screenshot with the real prices.
+  caps.forEach((c, i) => {
+    assert.ok(shots[i].startsWith(`${i + 1}. "${c}":`), c);
+    assert.ok(shots[i].includes(`6.9-${keys[i]}.png`) && shots[i].includes(`6.3-${keys[i]}.png`), c);
+  });
+  assert.match(m, /review-upgrade-screen\.png/);
+  for (const t of ['$39.99 a year with 7 days free', '$6.99 a week with 3 days free', '$79.99 once']) assert.ok(m.includes(t) && readme.includes(t), t);
+  for (const t of [m, readme]) assert.doesNotMatch(t, /\u2014/);
 });
 
 // ---------- site and design ----------

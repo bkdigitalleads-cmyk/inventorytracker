@@ -126,10 +126,12 @@ Why each permission: the camera reads barcodes and takes item photos, nothing el
 This app is a separate product from our home inventory app. It is built for a business stockroom, with its own data model and features that app does not have: reorder levels and the low stock list, stock in and out with reasons and a history, counts with differences applied in one step, cost and value at cost, barcode lookup, and business stock sheets as PDF and CSV. It shares no code paths for data, no screens and no listing text with it.
 
 ## Screenshots (6.9 inch at 1320x2868 and 6.3 inch at 1206x2622, six each)
-Plan, from the design renders in docs/design/after (393x852 points; the store set is rendered again at the store sizes once Brian picks the icon and the prices are set). A short caption at the top, the screen under it with rounded corners, no device frames, no emoji, sample items only.
-1. "Know What You Have": the stock list with the totals and the low items at the top (after/01-stock-list)
-2. "Count the Shelves in Minutes": count mode with two differences marked (after/07-count-mode)
-3. "Scan to Find Anything": the scanner with a box label in the frame, and the Found sheet (after/05-scanner, after/06-scan-found)
-4. "See What Is Running Low": the low stock list with how many to order (after/10-low-stock)
-5. "Hand Over a Clean Stock Sheet": the share screen with the PDF stock list and the business name at the top (after/11-pdf-sheet)
-6. "Every Change, Kept": an item with its big quantity, plus and minus, and its history (after/02-item-history)
+Ready to upload: store/screenshots (its README lists every file with its size and md5). PNG, RGB, no alpha. A caption at the top in large white type on the label orange, the app screen under it with rounded corners, no device frames, no emoji, the sample items only (made-up stock). The screens are the app on main, in light mode; numbers, money and dates have the plain zero, and only codes keep the slashed zero. Caption 1 carries the main keyword.
+1. "Inventory Tracker": the stock list with the totals (10 items, 605 units, $270.80 at cost) and the 3 low items at the top (6.9-1-inventory-tracker.png, 6.3-1-inventory-tracker.png)
+2. "Count the Shelves in Minutes": count mode with two differences marked (6.9-2-count.png, 6.3-2-count.png)
+3. "Scan to Find Anything": the scanner with a box label in the frame and the Found sheet (6.9-3-scan.png, 6.3-3-scan.png)
+4. "See What Is Running Low": the low stock list with how many to order (6.9-4-low.png, 6.3-4-low.png)
+5. "Hand Over a Clean Stock Sheet": the share screen with the PDF stock list and the business name at the top (6.9-5-sheet.png, 6.3-5-sheet.png)
+6. "Every Change, Kept": an item's details and its history, each line with what was on hand after it (6.9-6-history.png, 6.3-6-history.png)
+
+Purchase review screenshot (1179x2556, store/screenshots/review-upgrade-screen.png): the in-app upgrade screen with the real prices, Yearly $39.99 a year with 7 days free, Weekly $6.99 a week with 3 days free, Lifetime $79.99 once. The same file goes on all three purchases (inv_pro_yearly, inv_pro_weekly, inv_pro_lifetime) under Review Information.
