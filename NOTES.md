@@ -2,6 +2,9 @@
 
 Newest first. One entry per commit: date, version/build, what changed and why, and how it was checked.
 
+- 2026-12-29: version 1.0.1 build 4 (from 1.0.0 build 3; branch claude/count-keyboard-and-business-name, same pull request, NOT merged). Numbers only: app.json, package.json, package-lock.json and the test that checks them. This makes the branch ready to build; the fixes on it are the ones in the entry below (the count box above the keyboard, the business name kept before sharing, the time limit on the App Store wait).
+  - This build is to be made on Brian's Mac, not in Expo's cloud. When the pull request is merged after that, the merge commit message must carry `[eas skip]`, or the EAS workflow builds number 4 a second time and the upload fails.
+  - Checked: npx tsc --noEmit and npm test pass.
 - 2026-12-27: three fixes for the next build (branch claude/count-keyboard-and-business-name, pull request, NOT merged; app.json unchanged at 1.0.0 build 3, so raise the build number before merging; merging starts a build). Why: on Dec 27 the app was run in the iOS simulator on Brian's Mac (a scratch copy built with Xcode 27).
   - Count screen: the keyboard sat on top of the count box from about the fourth row down, so the number typed could not be seen. The list now brings the box above the keyboard (src/screens/CountMode.tsx, one line).
   - Settings: a business name typed and followed straight away by "Share a stock sheet", with the keyboard still up, was lost. The app said "Business name saved.", the share page opened with the name empty, and sharing the PDF then saved the empty name over the typed one. The share page opened just before the name was saved. Now the name is kept first (src/screens/Settings.tsx).
