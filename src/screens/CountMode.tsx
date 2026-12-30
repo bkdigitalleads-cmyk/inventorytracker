@@ -92,6 +92,7 @@ export default function CountMode({ onBack, onScan, onApplied, flash }: { onBack
         data={shown}
         keyExtractor={(d) => d.line.itemId}
         contentContainerStyle={styles.list}
+        automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         renderItem={({ item }) => (

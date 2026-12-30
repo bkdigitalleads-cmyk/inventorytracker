@@ -92,7 +92,18 @@ export default function Settings({ onExport, onReplayOnboarding }: { onExport: (
       <View>
         <Label theme={theme}>Stock sheets</Label>
         <Bin theme={theme}>
-          <Line theme={theme} first icon="share" label="Share a stock sheet" sub="The stock list or the low stock list, as PDF or CSV" onPress={onExport} />
+          <Line
+            theme={theme}
+            first
+            icon="share"
+            label="Share a stock sheet"
+            sub="The stock list or the low stock list, as PDF or CSV"
+            onPress={() => {
+              // A name still being typed is kept first, so the sheet opens with it.
+              keepName();
+              onExport();
+            }}
+          />
         </Bin>
       </View>
 

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, radius, space, Theme, type } from '../theme';
 import { getOffering } from '../purchases';
 import { getTrialEligibleIds, trialLabel } from '../trial';
+import { withTimeout } from '../proGate';
 import { requestReminderPermission } from '../reminder';
 import { trialLength, trialPlanOf, type PlanType } from '../offer';
 import { useData } from '../data';
@@ -38,6 +39,9 @@ interface TrialOffer {
   plan: PlanType;
 }
 
+/** How long a screen waits for the App Store's answer. After that it carries on as if there is no free trial. */
+const TRIAL_WAIT_MS = 5000;
+
 let offerPromise: Promise<TrialOffer | null> | null = null;
 
 /** The Yearly trial, or the Weekly one when only Weekly has a trial this Apple ID can get (offer.ts `trialPlanOf`). */
@@ -59,7 +63,7 @@ async function loadTrialOffer(): Promise<TrialOffer | null> {
 /** Starts the eligibility check early; it is ready long before the trial screen. */
 function trialOffer(): Promise<TrialOffer | null> {
   if (!offerPromise) offerPromise = loadTrialOffer().catch(() => null);
-  return offerPromise;
+  return withTimeout(offerPromise, TRIAL_WAIT_MS, null);
 }
 
 export default function Intro({ onDone }: { onDone: () => void }) {

@@ -275,8 +275,8 @@ test('app.json: identity, iPhone only, the camera and Face ID texts only, push e
   assert.equal(app.name, 'Inventory');
   assert.equal(app.slug, 'inventorytracker');
   assert.equal(app.ios.bundleIdentifier, 'com.bwk.inventorytracker');
-  assert.equal(app.version, '1.0.0');
-  assert.equal(app.ios.buildNumber, '3', 'build 3: one more than build 2');
+  assert.equal(app.version, '1.0.1');
+  assert.equal(app.ios.buildNumber, '4', 'build 4');
   assert.equal(app.owner, 'bkdeveloper123');
   assert.equal(app.ios.supportsTablet, false);
   assert.equal(app.ios.infoPlist.LSApplicationCategoryType, 'public.app-category.business');
