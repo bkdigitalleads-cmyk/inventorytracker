@@ -19,3 +19,9 @@ test('settings: a business name still being typed is kept before the share sheet
   const s = read('src/screens/Settings.tsx');
   assert.match(s, /onPress=\{\(\) => \{\s*(\/\/[^\n]*\n\s*)?keepName\(\);\s*onExport\(\);\s*\}\}/);
 });
+
+test('edit item: after Delete the app goes back past the item page, not to "This item was deleted."', () => {
+  const edit = read('src/screens/EditItem.tsx');
+  assert.match(edit, /await data\.deleteItem\(existing\.id\);\s*say\('Item deleted\.'\);\s*(\/\/[^\n]*\n\s*)?onDeleted\(existing\.id\);/);
+  assert.match(read('App.tsx'), /onDeleted=\{\(id\) => setStack\(\(s\) => withoutItem\(s, id\)\)\}/);
+});

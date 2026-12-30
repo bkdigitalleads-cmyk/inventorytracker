@@ -502,3 +502,26 @@ test('sample items: ten made-up items, three low, four carry the scan test sheet
   }
   assert.ok(items.length < G.FREE_ITEMS, 'the samples fit the free plan with room to spare');
 });
+
+test('after a delete: every screen for that item leaves the stack, and nothing else does', () => {
+  const stack = [
+    { name: 'item', id: 'a', key: 1 },
+    { name: 'edit', id: 'a', key: 2 },
+  ];
+  assert.deepEqual(R.withoutItem(stack, 'a'), []);
+  // Reached through the scanner or a count: the screens under the item stay, in order.
+  const deep = [
+    { name: 'count', key: 1 },
+    { name: 'item', id: 'b', key: 2 },
+    { name: 'item', id: 'a', key: 3 },
+    { name: 'edit', id: 'a', key: 4 },
+  ];
+  assert.deepEqual(R.withoutItem(deep, 'a'), [deep[0], deep[1]]);
+  // A new item being typed (id null) and a kept count's record with the same id are not this item's screens.
+  const other = [
+    { name: 'record', id: 'a', key: 1 },
+    { name: 'edit', id: null, key: 2 },
+  ];
+  assert.deepEqual(R.withoutItem(other, 'a'), other);
+  assert.equal(stack.length, 2, 'the stack handed in is not changed');
+});

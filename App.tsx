@@ -6,7 +6,7 @@ import { useFonts } from 'expo-font';
 import { useTheme, UI_FONT_FILES, space, type } from './src/theme';
 import { AppProvider, useApp, ONBOARDED_KEY } from './src/state';
 import { kvGet, kvSet, sweepCache } from './src/store';
-import { afterOnboardingPaywall, dayKey, tenItemsLaunch } from './src/rules';
+import { afterOnboardingPaywall, dayKey, tenItemsLaunch, withoutItem } from './src/rules';
 import { canAddItem, FREE_ITEMS } from './src/gates';
 import { maybeRequestReview, setCountingGuard } from './src/reviews';
 import { PRIVACY_URL } from './src/links';
@@ -204,6 +204,7 @@ function Shell() {
             code={o.code}
             pendingCode={o.pending}
             onBack={pop}
+            onDeleted={(id) => setStack((s) => withoutItem(s, id))}
             onScanCode={() => push({ name: 'scan', purpose: 'code' })}
             onSaved={(id) => (o.id ? pop() : swap({ name: 'item', id }))}
           />

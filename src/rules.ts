@@ -41,6 +41,15 @@ export function afterOnboardingPaywall(isPro: boolean): 'app' | 'claim' {
   return isPro ? 'app' : 'claim';
 }
 
+/**
+ * After an item is deleted: every screen in the stack that shows or edits
+ * that item goes, so the person lands back on the list they came from, not
+ * on a page that only says the item is gone.
+ */
+export function withoutItem<T extends { name: string; id?: string | null }>(stack: readonly T[], id: string): T[] {
+  return stack.filter((o) => !((o.name === 'item' || o.name === 'edit') && o.id === id));
+}
+
 /** The local calendar day, "2026-12-09". */
 export function dayKey(ms: number): string {
   const d = new Date(ms);
