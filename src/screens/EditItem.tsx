@@ -15,7 +15,7 @@ import { savedHaptic } from '../ui/motion';
  * recorded as a correction (stock in and out are the way for deliveries
  * and sales).
  */
-export default function EditItem({ id, code: scanned, onBack, onSaved, onScanCode, pendingCode }: { id: string | null; code?: string | null; onBack: () => void; onSaved: (id: string) => void; onScanCode: () => void; pendingCode?: string | null }) {
+export default function EditItem({ id, code: scanned, onBack, onSaved, onDeleted, onScanCode, pendingCode }: { id: string | null; code?: string | null; onBack: () => void; onSaved: (id: string) => void; onDeleted: (id: string) => void; onScanCode: () => void; pendingCode?: string | null }) {
   const theme = useTheme();
   const data = useData();
   const { say } = useApp();
@@ -107,7 +107,8 @@ export default function EditItem({ id, code: scanned, onBack, onSaved, onScanCod
         onPress: async () => {
           await data.deleteItem(existing.id);
           say('Item deleted.');
-          onBack();
+          // Back to the list, past this item's own page, which has nothing left to show.
+          onDeleted(existing.id);
         },
       },
     ]);

@@ -2,6 +2,11 @@
 
 Newest first. One entry per commit: date, version/build, what changed and why, and how it was checked.
 
+- 2026-12-30: deleting an item goes back to the list (branch claude/delete-item-back-to-list from main at 6154858, pull request, NOT merged; app.json unchanged at 1.0.1 build 4, so raise the build number to 5 or higher before merging; merging starts a build unless the merge commit carries `[eas skip]`). For the next version, not a release of its own.
+  - Why: after Delete on the Edit item page the app went back one page, to the item's own page, which by then only said "This item was deleted." and needed a second Back. Seen in the simulator on Dec 27 and listed under "Noticed, not changed" below.
+  - Now: Delete takes the Edit page and that item's page off the stack together, so the person lands on the page they opened the item from (the list, Low, a scan). src/rules.ts `withoutItem` is the rule; App.tsx passes it to EditItem as `onDeleted`. The "This item was deleted." page stays as a guard for any other way an open item can vanish.
+  - Checked: npx tsc --noEmit clean; npm test 79 pass (77 before; new: the rule on three stacks, and the wiring of Delete to it).
+  - Not run in the simulator or on a phone. Worth one look in the simulator before it goes into a build: open an item, Edit, Delete, and the list should show with the toast "Item deleted."
 - 2026-12-29: version 1.0.1 build 4 (from 1.0.0 build 3; branch claude/count-keyboard-and-business-name, same pull request, NOT merged). Numbers only: app.json, package.json, package-lock.json and the test that checks them. This makes the branch ready to build; the fixes on it are the ones in the entry below (the count box above the keyboard, the business name kept before sharing, the time limit on the App Store wait).
   - This build is to be made on Brian's Mac, not in Expo's cloud. When the pull request is merged after that, the merge commit message must carry `[eas skip]`, or the EAS workflow builds number 4 a second time and the upload fails.
   - Checked: npx tsc --noEmit and npm test pass.
